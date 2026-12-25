@@ -5,17 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>I love you — in 120 languages</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
     html, body {
       background: #0b0705;
       color: #f5e6d3;
       font-family: Georgia, "Times New Roman", serif;
       overflow: hidden;
       height: 100%;
+      height: 100dvh;
       width: 100%;
       user-select: none;
       -webkit-user-select: none;
       touch-action: none;
+      overscroll-behavior: none;
     }
 
     canvas {
@@ -23,6 +31,8 @@
       width: 100%;
       height: 100%;
       cursor: crosshair;
+      touch-action: none;
+      -webkit-touch-callout: none;
     }
 
     /* Top minimal controls */
@@ -202,6 +212,7 @@
 
   <div id="caption-wrap">
     <div id="caption">I love you, in every language I could find until it became you</div>
+    <div id="hint">Touch &amp; slide to glow · Pinch to zoom · Replay anytime</div>
   </div>
 
   <canvas id="view"></canvas>
@@ -292,11 +303,14 @@
     const SESSION_DURATION_MS = 20000;
     // Alternating horizontal flow speeds (world px/sec) across 4 interleaved row layers
     const LAYER_SPEEDS = [28, -34, 21, -25];
-    // Cursor ring & touch-loupe radii (CSS px) — automatically slimmed down on iOS/mobile screens
-    const CURSOR_RADIUS_MOBILE = 7.5;
-    const CURSOR_RADIUS_DESKTOP = 10;
-    const LOUPE_RADIUS_MOBILE = 75;
-    const LOUPE_RADIUS_DESKTOP = 95;
+
+    // Mobile/iOS hover-touch & glow sizing (CSS screen px)
+    const CURSOR_RADIUS_MOBILE = 5.5;      // Small touch ring radius on phones
+    const CURSOR_RADIUS_DESKTOP = 9;       // Hover ring radius on desktop
+    const TOUCH_GLOW_RADIUS_MOBILE = 36;   // Focused direct color-reveal glow under finger on iOS/mobile
+    const HOVER_GLOW_RADIUS_DESKTOP = 52;  // Focused hover color-reveal glow on desktop
+    const TOUR_GLOW_MAX_MOBILE = 52;       // Caps auto-tour glow radius on mobile screens
+    const DESKTOP_LOUPE_RADIUS = 76;       // Click-and-hold magnifier radius (desktop only)
 
     const view = document.getElementById("view");
     const ctx = view.getContext("2d");
@@ -334,7 +348,7 @@
     const compCanvas = document.createElement("canvas");
     const compCtx = compCanvas.getContext("2d");
 
-    // Small offscreen buffers for feathered color spotlight & magnifier loupe
+    // Small offscreen buffers for feathered color spotlight & desktop click-hold loupe
     const SPOT_RES = 256;
     const spotCanvas = document.createElement("canvas");
     spotCanvas.width = SPOT_RES; spotCanvas.height = SPOT_RES;
@@ -349,6 +363,8 @@
     let hasImage = false;
     let showDebug = false;
     let dpr = window.devicePixelRatio || 1;
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
 
     // Continuous motion clock (never stops — keeps all text & pixels alive forever)
     let flowTime = 0;
@@ -357,10 +373,10 @@
 
     // 4-Stop Smart Order Fallback (Eyes -> More Visible Ear -> Lips -> Symmetrical Pull-Out)
     const DEFAULT_FACE_STOPS = [
-      { name: "Left Eye",  x: 0.42, y: 0.42, zoomMult: 2.30, spotR: 190, moveMs: 1500, holdMs: 1100 },
-      { name: "Right Eye", x: 0.58, y: 0.42, zoomMult: 2.30, spotR: 190, moveMs: 1300, holdMs: 1100 },
-      { name: "Right Ear", x: 0.72, y: 0.48, zoomMult: 2.15, spotR: 190, moveMs: 1500, holdMs: 1200 },
-      { name: "Lips",      x: 0.50, y: 0.60, zoomMult: 2.45, spotR: 215, moveMs: 1600, holdMs: 1800 }
+      { name: "Left Eye",  x: 0.42, y: 0.42, zoomMult: 2.30, spotR: 175, moveMs: 1500, holdMs: 1100 },
+      { name: "Right Eye", x: 0.58, y: 0.42, zoomMult: 2.30, spotR: 175, moveMs: 1300, holdMs: 1100 },
+      { name: "Right Ear", x: 0.72, y: 0.48, zoomMult: 2.15, spotR: 175, moveMs: 1500, holdMs: 1200 },
+      { name: "Lips",      x: 0.50, y: 0.60, zoomMult: 2.45, spotR: 195, moveMs: 1600, holdMs: 1800 }
     ];
 
     const cam = { x: W / 2, y: H / 2, zoom: 1, tx: W / 2, ty: H / 2, tZoom: 1 };
@@ -370,39 +386,45 @@
       stops: [],
       inFeatureTour: false,
       spotAlpha: 0,
-      spotR: 190
+      spotR: 175
     };
 
-    const pointer = { x: -999, y: -999, down: false, holdAlpha: 0, isTouch: false };
+    // Unified pointer + iOS two-finger pinch-to-zoom state
+    const pointer = { x: -999, y: -999, down: false, touchGlowAlpha: 0, desktopLoupeAlpha: 0, isTouch: false };
+    const activePointers = new Map();
+    const pinch = { active: false, startDist: 1, startZoom: 1, worldMid: { x: W / 2, y: H / 2 } };
     let currentTitle = "";
 
     function isCompactScreen() {
-      return Math.min(window.innerWidth, window.innerHeight) <= 768 || pointer.isTouch;
+      return Math.min(viewW, viewH) <= 768 || pointer.isTouch;
     }
 
     function getViewportCenterY() {
-      return window.innerHeight / 2;
+      return viewH / 2;
     }
 
     function getFitZoom() {
-      const availW = window.innerWidth * 0.92;
-      const availH = (window.innerHeight - 100) * 0.92;
+      const availW = viewW * 0.92;
+      const availH = (viewH - 100) * 0.92;
       return Math.min(availW / W, availH / H);
     }
 
     function resize() {
+      viewW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+      viewH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 3);
-      const pw = Math.floor(window.innerWidth * dpr);
-      const ph = Math.floor(window.innerHeight * dpr);
+      const pw = Math.floor(viewW * dpr);
+      const ph = Math.floor(viewH * dpr);
       view.width = pw;
       view.height = ph;
       compCanvas.width = pw;
       compCanvas.height = ph;
-      if (hasImage && !tour.active) {
+      if (hasImage && !tour.active && !pinch.active) {
         cam.tZoom = getFitZoom();
       }
     }
     window.addEventListener("resize", resize);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", resize);
     resize();
 
     function getLayerOffsetX(layerIdx) {
@@ -561,7 +583,7 @@
       };
 
       const baseMult = Math.min(4.2, Math.max(1.8, FEATURE_ZOOM_SCALE / faceH));
-      const baseSpot = Math.max(130, Math.min(280, faceH * W * 0.155));
+      const baseSpot = Math.max(120, Math.min(240, faceH * W * 0.13));
 
       const useRightEar = rightYawVis >= leftYawVis;
       const firstEye  = useRightEar
@@ -578,7 +600,7 @@
         { name: firstEye.name,   x: firstEye.x,   y: firstEye.y,   zoomMult: baseMult,        spotR: baseSpot,        moveMs: 1500, holdMs: 1100 },
         { name: secondEye.name,  x: secondEye.x,  y: secondEye.y,  zoomMult: baseMult,        spotR: baseSpot,        moveMs: 1300, holdMs: 1100 },
         { name: visibleEar.name, x: visibleEar.x, y: visibleEar.y, zoomMult: baseMult * 0.92, spotR: baseSpot,        moveMs: 1500, holdMs: 1200 },
-        { name: "Lips",          x: lips.x,       y: lips.y,       zoomMult: baseMult * 1.06, spotR: baseSpot * 1.15, moveMs: 1600, holdMs: 1800 }
+        { name: "Lips",          x: lips.x,       y: lips.y,       zoomMult: baseMult * 1.06, spotR: baseSpot * 1.12, moveMs: 1600, holdMs: 1800 }
       ];
     }
 
@@ -694,32 +716,32 @@
       const fitZoom = getFitZoom();
       const heroPos = getHeroWorldCenter();
       const startZoom = heroPhrase
-        ? Math.min(22, Math.max(9, (window.innerWidth * 0.44) / heroPhrase.textW))
+        ? Math.min(22, Math.max(9, (viewW * 0.44) / heroPhrase.textW))
         : 13;
 
       const features = detectedStops || DEFAULT_FACE_STOPS;
 
       tour.stops = [
-        { phase: "hero",    x: heroPos.x, y: heroPos.y, zoom: startZoom, spotR: 190, moveMs: 0,    holdMs: 1000 },
-        { phase: "reveal",  x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 190, moveMs: 3000, holdMs: 2200 },
+        { phase: "hero",    x: heroPos.x, y: heroPos.y, zoom: startZoom, spotR: 175, moveMs: 0,    holdMs: 1000 },
+        { phase: "reveal",  x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 175, moveMs: 3000, holdMs: 2200 },
         ...features.map((s) => ({
           phase: "feature",
           name: s.name,
           x: W * s.x,
           y: H * s.y,
           zoom: fitZoom * s.zoomMult,
-          spotR: s.spotR || 190,
+          spotR: s.spotR || 175,
           moveMs: s.moveMs,
           holdMs: s.holdMs
         })),
-        { phase: "end",     x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 190, moveMs: 2700, holdMs: 0 }
+        { phase: "end",     x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 175, moveMs: 2700, holdMs: 0 }
       ];
 
       tour.active = true;
       tour.startTime = performance.now();
       tour.inFeatureTour = false;
       tour.spotAlpha = 0;
-      tour.spotR = features[0].spotR || 190;
+      tour.spotR = features[0].spotR || 175;
 
       cam.x = cam.tx = heroPos.x;
       cam.y = cam.ty = heroPos.y;
@@ -739,7 +761,7 @@
 
     function screenToWorld(sx, sy) {
       return {
-        x: (sx - window.innerWidth / 2) / cam.zoom + cam.x,
+        x: (sx - viewW / 2) / cam.zoom + cam.x,
         y: (sy - getViewportCenterY()) / cam.zoom + cam.y
       };
     }
@@ -785,11 +807,11 @@
 
       spotCtx.globalCompositeOperation = "destination-in";
       const grad = spotCtx.createRadialGradient(
-        SPOT_RES / 2, SPOT_RES / 2, SPOT_RES * 0.08,
+        SPOT_RES / 2, SPOT_RES / 2, SPOT_RES * 0.06,
         SPOT_RES / 2, SPOT_RES / 2, SPOT_RES * 0.5
       );
       grad.addColorStop(0, "rgba(0, 0, 0, 1)");
-      grad.addColorStop(0.55, "rgba(0, 0, 0, 0.85)");
+      grad.addColorStop(0.5, "rgba(0, 0, 0, 0.82)");
       grad.addColorStop(1, "rgba(0, 0, 0, 0)");
       spotCtx.fillStyle = grad;
       spotCtx.fillRect(0, 0, SPOT_RES, SPOT_RES);
@@ -800,38 +822,37 @@
       if (alpha <= 0.01) return;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      const halo = ctx.createRadialGradient(wx, wy, 0, wx, wy, worldRadius * 0.85);
-      halo.addColorStop(0, `rgba(255, 224, 185, ${0.22 * alpha})`);
-      halo.addColorStop(0.55, `rgba(255, 195, 145, ${0.08 * alpha})`);
+      const halo = ctx.createRadialGradient(wx, wy, 0, wx, wy, worldRadius * 0.8);
+      halo.addColorStop(0, `rgba(255, 224, 185, ${0.18 * alpha})`);
+      halo.addColorStop(0.55, `rgba(255, 195, 145, ${0.06 * alpha})`);
       halo.addColorStop(1, "rgba(255, 195, 145, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(wx, wy, worldRadius * 0.85, 0, Math.PI * 2);
+      ctx.arc(wx, wy, worldRadius * 0.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // Mobile/iOS-scaled touch ring cursor (delicate on phones instead of dominating the eye/lips)
     function drawTouchRing(sx, sy, alpha) {
       if (alpha <= 0.02) return;
       const compact = isCompactScreen();
       const r = compact ? CURSOR_RADIUS_MOBILE : CURSOR_RADIUS_DESKTOP;
-      const dotR = compact ? 1.4 : 2.1;
+      const dotR = compact ? 1.3 : 2.0;
 
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(255, 245, 230, 0.86)";
-      ctx.lineWidth = compact ? 1.1 : 1.4;
-      ctx.shadowColor = "rgba(255, 220, 175, 0.78)";
-      ctx.shadowBlur = compact ? 4 : 8;
+      ctx.lineWidth = compact ? 1.05 : 1.35;
+      ctx.shadowColor = "rgba(255, 220, 175, 0.72)";
+      ctx.shadowBlur = compact ? 3 : 7;
       ctx.stroke();
 
       ctx.shadowBlur = 0;
       ctx.beginPath();
       ctx.arc(sx, sy, dotR, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255, 245, 230, 0.85)";
+      ctx.fillStyle = "rgba(255, 245, 230, 0.88)";
       ctx.fill();
       ctx.restore();
     }
@@ -845,22 +866,22 @@
       const title = box.lang;
       const sub = !compactPill && box.roman ? `${box.text}  ·  ${box.roman}` : (!compactPill ? box.text : "");
 
-      const titleSize = mobile ? 12.5 : 14.5;
-      const subSize = mobile ? 10 : 11.5;
+      const titleSize = mobile ? 12 : 14;
+      const subSize = mobile ? 9.5 : 11;
 
       ctx.font = `italic 500 ${titleSize}px Georgia, serif`;
       const w1 = ctx.measureText(title).width;
       ctx.font = `${subSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
       const w2 = sub ? ctx.measureText(sub).width : 0;
 
-      const padX = mobile ? 12 : 16;
-      const h = sub ? (mobile ? 36 : 42) : (mobile ? 25 : 30);
-      const tw = Math.max(w1, w2) + padX * 2;
-      const tx = Math.max(12, Math.min(window.innerWidth - tw - 12, anchorX - tw / 2));
+      const padX = mobile ? 11 : 15;
+      const h = sub ? (mobile ? 34 : 40) : (mobile ? 23 : 28);
+      const tw = Math.min(viewW - 24, Math.max(w1, w2) + padX * 2);
+      const tx = Math.max(12, Math.min(viewW - tw - 12, anchorX - tw / 2));
       const ty = Math.max(64, anchorY - h);
 
-      ctx.fillStyle = "rgba(18, 12, 8, 0.78)";
-      ctx.strokeStyle = "rgba(255, 225, 185, 0.55)";
+      ctx.fillStyle = "rgba(18, 12, 8, 0.82)";
+      ctx.strokeStyle = "rgba(255, 225, 185, 0.52)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       if (ctx.roundRect) {
@@ -875,12 +896,12 @@
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#fff1dc";
       ctx.font = `italic 500 ${titleSize}px Georgia, serif`;
-      ctx.fillText(title, tx + tw / 2, sub ? ty + (mobile ? 12 : 14) : ty + h / 2);
+      ctx.fillText(title, tx + tw / 2, sub ? ty + (mobile ? 11.5 : 13.5) : ty + h / 2, tw - padX);
 
       if (sub) {
         ctx.fillStyle = "rgba(245, 230, 211, 0.78)";
         ctx.font = `${subSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
-        ctx.fillText(sub, tx + tw / 2, ty + (mobile ? 26 : 30));
+        ctx.fillText(sub, tx + tw / 2, ty + (mobile ? 24.5 : 28.5), tw - padX);
       }
       ctx.restore();
     }
@@ -986,28 +1007,50 @@
       } else {
         tour.inFeatureTour = false;
         tour.spotAlpha += (0 - tour.spotAlpha) * 0.12;
-        cam.zoom += (cam.tZoom - cam.zoom) * 0.08;
-        cam.x += (cam.tx - cam.x) * 0.14;
-        cam.y += (cam.ty - cam.y) * 0.14;
+        if (!pinch.active) {
+          cam.zoom += (cam.tZoom - cam.zoom) * 0.1;
+          cam.x += (cam.tx - cam.x) * 0.15;
+          cam.y += (cam.ty - cam.y) * 0.15;
+        }
       }
 
-      const targetHold = pointer.down ? 1 : 0;
-      pointer.holdAlpha += (targetHold - pointer.holdAlpha) * 0.18;
+      // Smooth fade for mobile direct hover-touch glow vs desktop click-hold magnifier
+      const wantTouchGlow = pointer.isTouch && pointer.down && !pinch.active;
+      const wantDesktopLoupe = !pointer.isTouch && pointer.down;
+      pointer.touchGlowAlpha += ((wantTouchGlow ? 1 : 0) - pointer.touchGlowAlpha) * 0.22;
+      pointer.desktopLoupeAlpha += ((wantDesktopLoupe ? 1 : 0) - pointer.desktopLoupeAlpha) * 0.18;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = "#0b0705";
-      ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+      ctx.fillRect(0, 0, viewW, viewH);
 
       if (hasImage) {
         const wm = screenToWorld(pointer.x, pointer.y);
         const hovered = findWordAt(wm.x, wm.y);
         const mobile = isCompactScreen();
 
+        // Active color spotlight:
+        // 1) Auto-tour (capped cleanly on mobile screens)
+        // 2) Direct hover-touch glow on iOS/mobile (tight 36px screen radius — no huge magnifier bubble!)
+        // 3) Direct hover glow on desktop mouse
         let spotX = 0, spotY = 0, spotR = 0, spotA = 0;
         if (tour.spotAlpha > 0.02) {
-          spotX = cam.x; spotY = cam.y; spotR = tour.spotR; spotA = tour.spotAlpha;
+          spotX = cam.x;
+          spotY = cam.y;
+          spotR = mobile
+            ? Math.min(tour.spotR, TOUR_GLOW_MAX_MOBILE / Math.max(0.1, cam.zoom))
+            : tour.spotR;
+          spotA = tour.spotAlpha;
+        } else if (pointer.touchGlowAlpha > 0.02 && pointer.x > 0) {
+          spotX = wm.x;
+          spotY = wm.y;
+          spotR = TOUCH_GLOW_RADIUS_MOBILE / Math.max(0.1, cam.zoom);
+          spotA = pointer.touchGlowAlpha * 0.96;
         } else if (!tour.active && !pointer.isTouch && pointer.x > 0 && !pointer.down) {
-          spotX = wm.x; spotY = wm.y; spotR = Math.max(85, 135 / Math.max(0.4, cam.zoom)); spotA = 0.95;
+          spotX = wm.x;
+          spotY = wm.y;
+          spotR = HOVER_GLOW_RADIUS_DESKTOP / Math.max(0.1, cam.zoom);
+          spotA = 0.95;
         }
 
         compCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1017,7 +1060,7 @@
 
         compCtx.save();
         compCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        compCtx.translate(window.innerWidth / 2, centerY);
+        compCtx.translate(viewW / 2, centerY);
         compCtx.scale(cam.zoom, cam.zoom);
         compCtx.translate(-cam.x, -cam.y);
 
@@ -1056,7 +1099,7 @@
         ctx.restore();
 
         ctx.save();
-        ctx.translate(window.innerWidth / 2, centerY);
+        ctx.translate(viewW / 2, centerY);
         ctx.scale(cam.zoom, cam.zoom);
         ctx.translate(-cam.x, -cam.y);
 
@@ -1105,22 +1148,26 @@
         }
         ctx.restore();
 
-        // Automated touch ring + language pill during feature tour
+        // Automated tour ring + compact language pill
         if (tour.spotAlpha > 0.04) {
           const centerWord = findWordAt(cam.x, cam.y);
-          drawTouchRing(window.innerWidth / 2, centerY, tour.spotAlpha);
-          drawLanguagePill(centerWord, window.innerWidth / 2, centerY - (mobile ? 16 : 22), tour.spotAlpha, true);
+          drawTouchRing(viewW / 2, centerY, tour.spotAlpha);
+          drawLanguagePill(centerWord, viewW / 2, centerY - (mobile ? 15 : 22), tour.spotAlpha, true);
         }
 
-        // Interactive Touch-and-Hold Color Magnifier Loupe (compact & readable on iOS/mobile)
-        if (pointer.holdAlpha > 0.02) {
-          const loupeR = mobile
-            ? Math.min(LOUPE_RADIUS_MOBILE, window.innerWidth * 0.16)
-            : Math.min(LOUPE_RADIUS_DESKTOP, window.innerWidth * 0.18);
-          // Scale loupe zoom relative to portrait fit size so text stays readable on phones instead of 16x over-zoomed
-          const loupeZoom = Math.max(cam.zoom * 2.8, getFitZoom() * 5.2);
+        // iOS / Mobile: sleek direct hover-touch (tiny ring + readable pill above fingertip, NO huge bubble)
+        if (pointer.touchGlowAlpha > 0.03) {
+          drawTouchRing(pointer.x, pointer.y, pointer.touchGlowAlpha * 0.9);
+          if (hovered) {
+            drawLanguagePill(hovered, pointer.x, pointer.y - 38, pointer.touchGlowAlpha, false);
+          }
+        }
+        // Desktop click-and-hold compact magnifier loupe
+        else if (pointer.desktopLoupeAlpha > 0.02) {
+          const loupeR = Math.min(DESKTOP_LOUPE_RADIUS, viewW * 0.16);
+          const loupeZoom = Math.max(cam.zoom * 2.8, getFitZoom() * 4.8);
           const lx = pointer.x;
-          const ly = pointer.isTouch ? Math.max(loupeR + 68, pointer.y - loupeR - 22) : pointer.y;
+          const ly = pointer.y;
           const lSize = Math.ceil(loupeR * 2 * dpr);
 
           if (loupeCanvas.width !== lSize || loupeCanvas.height !== lSize) {
@@ -1147,7 +1194,7 @@
           loupeCtx.restore();
 
           ctx.save();
-          ctx.globalAlpha = pointer.holdAlpha;
+          ctx.globalAlpha = pointer.desktopLoupeAlpha;
           ctx.beginPath();
           ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
           ctx.save();
@@ -1175,16 +1222,18 @@
           ctx.restore();
 
           ctx.strokeStyle = "rgba(255, 225, 185, 0.72)";
-          ctx.lineWidth = mobile ? 1.2 : 1.5;
+          ctx.lineWidth = 1.4;
           ctx.stroke();
           ctx.restore();
 
           if (hovered) {
-            drawLanguagePill(hovered, lx, ly - loupeR - 10, pointer.holdAlpha, false);
+            drawLanguagePill(hovered, lx, ly - loupeR - 10, pointer.desktopLoupeAlpha, false);
           }
-        } else if (!tour.active && hovered && !pointer.isTouch && pointer.x > 0) {
-          drawTouchRing(pointer.x, pointer.y, 0.75);
-          drawLanguagePill(hovered, pointer.x, pointer.y - 20, 1, false);
+        }
+        // Desktop mouse hover
+        else if (!tour.active && hovered && !pointer.isTouch && pointer.x > 0) {
+          drawTouchRing(pointer.x, pointer.y, 0.78);
+          drawLanguagePill(hovered, pointer.x, pointer.y - 18, 1, false);
         }
       }
 
@@ -1247,27 +1296,78 @@
       a.click();
     });
 
-    // Pointer Events
+    // Prevent iOS Safari native long-press callout / page-bounce on canvas
+    view.addEventListener("touchstart", (e) => { if (hasImage) e.preventDefault(); }, { passive: false });
+    view.addEventListener("touchmove", (e) => { if (hasImage) e.preventDefault(); }, { passive: false });
+    view.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    // Pointer Events (single-finger hover-touch glow + two-finger pinch-to-zoom on iOS/mobile)
     view.addEventListener("pointerdown", (e) => {
       if (!hasImage) return;
       if (e.shiftKey) {
         const w = screenToWorld(e.clientX, e.clientY);
         console.log(`{ x: ${(w.x / W).toFixed(3)}, y: ${(w.y / H).toFixed(3)} }`);
       }
+
       tour.active = false;
       setStoryTitle("");
-      pointer.down = true;
+
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
       pointer.isTouch = e.pointerType === "touch";
-      pointer.x = e.clientX;
-      pointer.y = e.clientY;
+
+      if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        pinch.active = true;
+        pinch.startDist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        pinch.startZoom = cam.zoom;
+        pinch.worldMid = screenToWorld(midX, midY);
+        pointer.down = false;
+      } else if (activePointers.size === 1 && !pinch.active) {
+        pointer.down = true;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+      }
     });
+
     window.addEventListener("pointermove", (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+      }
       pointer.isTouch = e.pointerType === "touch";
-      pointer.x = e.clientX;
-      pointer.y = e.clientY;
+
+      if (pinch.active && activePointers.size >= 2) {
+        const pts = [...activePointers.values()];
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const minZ = Math.min(0.25, getFitZoom() * 0.85);
+        const newZoom = Math.max(minZ, Math.min(14, pinch.startZoom * (dist / pinch.startDist)));
+
+        cam.zoom = cam.tZoom = newZoom;
+        cam.x = cam.tx = pinch.worldMid.x - (midX - viewW / 2) / newZoom;
+        cam.y = cam.ty = pinch.worldMid.y - (midY - getViewportCenterY()) / newZoom;
+        return;
+      }
+
+      if (!pinch.active) {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+      }
     });
-    window.addEventListener("pointerup", () => { pointer.down = false; });
-    window.addEventListener("pointercancel", () => { pointer.down = false; });
+
+    function releasePointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        pinch.active = false;
+      }
+      if (activePointers.size === 0) {
+        pointer.down = false;
+      }
+    }
+    window.addEventListener("pointerup", releasePointer);
+    window.addEventListener("pointercancel", releasePointer);
 
     view.addEventListener("wheel", (e) => {
       if (!hasImage) return;
@@ -1277,7 +1377,7 @@
       const before = screenToWorld(e.clientX, e.clientY);
       const factor = e.deltaY < 0 ? 1.18 : 0.85;
       cam.tZoom = Math.max(0.25, Math.min(14, cam.tZoom * factor));
-      cam.tx = before.x - (e.clientX - window.innerWidth / 2) / cam.tZoom;
+      cam.tx = before.x - (e.clientX - viewW / 2) / cam.tZoom;
       cam.ty = before.y - (e.clientY - getViewportCenterY()) / cam.tZoom;
     }, { passive: false });
 
@@ -1384,7 +1484,6 @@
         bgAudio.play()
           .then(() => fadeAudio(0.45, 900))
           .catch((err) => {
-            // On iOS Safari, autoplay after file picker can throw NotAllowedError — keep music.mp3 available for manual tap
             if (err && err.name === "NotAllowedError") {
               musicOn = false;
               musicBtn.textContent = "♪ Music: Tap";
