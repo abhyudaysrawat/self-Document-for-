@@ -14,6 +14,7 @@
       height: 100%;
       width: 100%;
       user-select: none;
+      -webkit-user-select: none;
       touch-action: none;
     }
 
@@ -40,6 +41,7 @@
       background: rgba(15, 10, 7, 0.72);
       border: 1px solid rgba(255, 218, 170, 0.18);
       backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       padding: 5px 10px;
       border-radius: 999px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -290,6 +292,11 @@
     const SESSION_DURATION_MS = 20000;
     // Alternating horizontal flow speeds (world px/sec) across 4 interleaved row layers
     const LAYER_SPEEDS = [28, -34, 21, -25];
+    // Cursor ring & touch-loupe radii (CSS px) — automatically slimmed down on iOS/mobile screens
+    const CURSOR_RADIUS_MOBILE = 6.5;
+    const CURSOR_RADIUS_DESKTOP = 10;
+    const LOUPE_RADIUS_MOBILE = 58;
+    const LOUPE_RADIUS_DESKTOP = 95;
 
     const view = document.getElementById("view");
     const ctx = view.getContext("2d");
@@ -349,14 +356,6 @@
     let lastFrameNow = performance.now();
 
     // 4-Stop Smart Order Fallback (Eyes -> More Visible Ear -> Lips -> Symmetrical Pull-Out)
-    // Exact 20,000 ms camera choreography:
-    //   Hero hold: 1000 ms (0.0s - 1.0s)
-    //   Reveal pull-out + hold: 3000 + 2200 = 5200 ms (1.0s - 6.2s)
-    //   Stop 1 (Eye 1):        1500 + 1100 = 2600 ms (6.2s - 8.8s)
-    //   Stop 2 (Eye 2):        1300 + 1100 = 2400 ms (8.8s - 11.2s)
-    //   Stop 3 (Visible Ear):  1500 + 1200 = 2700 ms (11.2s - 13.9s)
-    //   Stop 4 (Lips):         1600 + 1800 = 3400 ms (13.9s - 17.3s)
-    //   Final pull-back:       2700 ms (17.3s - 20.0s -> camera settles cleanly from center lips)
     const DEFAULT_FACE_STOPS = [
       { name: "Left Eye",  x: 0.42, y: 0.42, zoomMult: 2.30, spotR: 190, moveMs: 1500, holdMs: 1100 },
       { name: "Right Eye", x: 0.58, y: 0.42, zoomMult: 2.30, spotR: 190, moveMs: 1300, holdMs: 1100 },
@@ -377,6 +376,10 @@
     const pointer = { x: -999, y: -999, down: false, holdAlpha: 0, isTouch: false };
     let currentTitle = "";
 
+    function isCompactScreen() {
+      return Math.min(window.innerWidth, window.innerHeight) <= 768 || pointer.isTouch;
+    }
+
     function getViewportCenterY() {
       return window.innerHeight / 2;
     }
@@ -388,7 +391,7 @@
     }
 
     function resize() {
-      dpr = window.devicePixelRatio || 1;
+      dpr = Math.min(window.devicePixelRatio || 1, 3);
       const pw = Math.floor(window.innerWidth * dpr);
       const ph = Math.floor(window.innerHeight * dpr);
       view.width = pw;
@@ -408,7 +411,6 @@
     }
 
     function getLayerOffsetY(layerIdx) {
-      // Gentle living micro-wave so every row breathes subtly in 2D
       return Math.sin(shimmerTime * 1.35 + layerIdx * 1.57) * 0.85;
     }
 
@@ -500,7 +502,6 @@
       return faceLandmarkerPromise;
     }
 
-    // Preload MediaPipe in the background right when the page opens
     setTimeout(() => { getFaceLandmarker().catch(() => {}); }, 300);
 
     async function detectFaceStops(croppedCanvas) {
@@ -526,14 +527,10 @@
       };
       const clamp01 = (v) => Math.max(0.05, Math.min(0.95, v));
 
-      // 1. True iris centers (screen-left = lm[468], screen-right = lm[473])
       const leftEyeView  = lm[468] ? { x: lm[468].x, y: lm[468].y } : avg([33, 133, 159, 145]);
       const rightEyeView = lm[473] ? { x: lm[473].x, y: lm[473].y } : avg([362, 263, 386, 374]);
-
-      // 2. Full-lip centroid (top outer 0, bottom outer 17, inner upper 13, inner lower 14)
       const lips = avg([0, 17, 13, 14]);
 
-      // 3. Head-roll unit vector (points screen-left eye -> screen-right eye) & downward perpendicular
       const edx = rightEyeView.x - leftEyeView.x;
       const edy = rightEyeView.y - leftEyeView.y;
       const eyeDist = Math.max(0.06, Math.hypot(edx, edy));
@@ -542,11 +539,9 @@
       const vx = -uy;
       const vy = ux;
 
-      // Forehead (10) to chin (152) height stays stable even on angled heads
       const faceH = Math.max(0.18, Math.hypot(lm[152].x - lm[10].x, lm[152].y - lm[10].y));
       const downwardStep = faceH * 0.035;
 
-      // 4. Compare ear visibility (distance from nose tip lm[1] to each side of the face)
       const rightEarHinge = avg([454, 323]);
       const noseToRightEdge = Math.hypot(lm[454].x - lm[1].x, lm[454].y - lm[1].y);
       const rightYawVis = Math.min(1.15, Math.max(0.15, noseToRightEdge / (faceH * 0.36)));
@@ -565,13 +560,9 @@
         y: clamp01(leftEarHinge.y - uy * (faceH * 0.055 * leftYawVis) + vy * downwardStep)
       };
 
-      // Scale zoom relative to full-portrait fitZoom so surrounding facial features stay unmistakable
       const baseMult = Math.min(4.2, Math.max(1.8, FEATURE_ZOOM_SCALE / faceH));
       const baseSpot = Math.max(130, Math.min(280, faceH * W * 0.155));
 
-      // Smart 4-stop flow with zero zig-zagging:
-      // Sweeps across the eyes toward whichever ear is more open to the camera, then lands on the lips
-      // so the final pull-out expands symmetrically from the center of the face.
       const useRightEar = rightYawVis >= leftYawVis;
       const firstEye  = useRightEar
         ? { name: "Left Eye",  ...leftEyeView }
@@ -601,7 +592,6 @@
       tctx.drawImage(img, (PHOTO_RES - dw) / 2, (PHOTO_RES - dh) / 2, dw, dh);
       const raw = tctx.getImageData(0, 0, PHOTO_RES, PHOTO_RES).data;
 
-      // 2%-98% autocontrast histogram
       const hist = new Uint32Array(256);
       for (let i = 0; i < raw.length; i += 4) {
         hist[Math.round(0.299 * raw[i] + 0.587 * raw[i + 1] + 0.114 * raw[i + 2])]++;
@@ -627,13 +617,11 @@
         lum = Math.max(0, Math.min(1, lum));
         const boost = 0.07 + 0.93 * Math.pow(lum, 1.15);
 
-        // Warm gold-sepia portrait tone
         sd[i]     = 255 * boost;
         sd[i + 1] = 216 * boost;
         sd[i + 2] = 168 * boost;
         sd[i + 3] = 255;
 
-        // Vibrant real-color reveal layer
         const sat = 1.65;
         const vr = rawLum + (r - rawLum) * sat;
         const vg = rawLum + (g - rawLum) * sat;
@@ -658,7 +646,6 @@
       startTour();
       startMusic();
 
-      // Run MediaPipe during the 0-6.2s opening reveal so landmarks lock before the feature tour
       const jobId = ++detectJobId;
       showStatus("Detecting face…", 0);
       detectFaceStops(tmp)
@@ -702,7 +689,6 @@
     }
 
     function startTour() {
-      // Reset flow phase cleanly at start so "I love you" opens dead-center while already drifting gently
       flowTime = 0;
 
       const fitZoom = getFitZoom();
@@ -713,7 +699,6 @@
 
       const features = detectedStops || DEFAULT_FACE_STOPS;
 
-      // Exact 20,000 ms (20.0s) 4-stop smart camera tour; camera settles at 20.0s while text & music continue
       tour.stops = [
         { phase: "hero",    x: heroPos.x, y: heroPos.y, zoom: startZoom, spotR: 190, moveMs: 0,    holdMs: 1000 },
         { phase: "reveal",  x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 190, moveMs: 3000, holdMs: 2200 },
@@ -759,7 +744,6 @@
       };
     }
 
-    // Accounts for each row's live horizontal drift so hover/loupe language lookup is always exact
     function findWordAt(wx, wy) {
       if (wx < 0 || wx > W || wy < 0 || wy > H) return null;
       const r = Math.floor(wy / LINE_HEIGHT);
@@ -775,13 +759,11 @@
       return null;
     }
 
-    // Draws all 4 continuously drifting text layers seamlessly wrapped inside [0, 0, W, H]
     function drawMovingTextLayers(targetCtx) {
       for (let i = 0; i < textLayers.length; i++) {
         const ox = getLayerOffsetX(i);
         const oy = getLayerOffsetY(i);
         const layerCanvas = textLayers[i].canvas;
-        // Subtle per-layer luminance breathing for organic pixel shimmer
         targetCtx.globalAlpha = 0.90 + 0.10 * Math.sin(shimmerTime * 2.1 + i * 1.7);
         targetCtx.drawImage(layerCanvas, ox, oy);
         if (ox > 0) {
@@ -791,7 +773,6 @@
       targetCtx.globalAlpha = 1;
     }
 
-    // Prepares feathered vibrant color patch inside spotCanvas for (wx, wy, worldRadius)
     function prepareColorSpotPatch(wx, wy, worldRadius) {
       spotCtx.globalCompositeOperation = "source-over";
       spotCtx.clearRect(0, 0, SPOT_RES, SPOT_RES);
@@ -830,40 +811,50 @@
       ctx.restore();
     }
 
+    // Mobile/iOS-scaled touch ring cursor (delicate on phones instead of dominating the eye/lips)
     function drawTouchRing(sx, sy, alpha) {
       if (alpha <= 0.02) return;
+      const compact = isCompactScreen();
+      const r = compact ? CURSOR_RADIUS_MOBILE : CURSOR_RADIUS_DESKTOP;
+      const dotR = compact ? 1.4 : 2.1;
+
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.beginPath();
-      ctx.arc(sx, sy, 13, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(255, 245, 230, 0.88)";
-      ctx.lineWidth = 1.6;
-      ctx.shadowColor = "rgba(255, 220, 175, 0.9)";
-      ctx.shadowBlur = 12;
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255, 245, 230, 0.86)";
+      ctx.lineWidth = compact ? 1.1 : 1.4;
+      ctx.shadowColor = "rgba(255, 220, 175, 0.78)";
+      ctx.shadowBlur = compact ? 4 : 8;
       ctx.stroke();
 
+      ctx.shadowBlur = 0;
       ctx.beginPath();
-      ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+      ctx.arc(sx, sy, dotR, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255, 245, 230, 0.85)";
       ctx.fill();
       ctx.restore();
     }
 
-    function drawLanguagePill(box, anchorX, anchorY, alpha, compact = false) {
+    function drawLanguagePill(box, anchorX, anchorY, alpha, compactPill = false) {
       if (!box || alpha <= 0.02) return;
+      const mobile = isCompactScreen();
       ctx.save();
       ctx.globalAlpha = alpha;
 
       const title = box.lang;
-      const sub = !compact && box.roman ? `${box.text}  ·  ${box.roman}` : (!compact ? box.text : "");
+      const sub = !compactPill && box.roman ? `${box.text}  ·  ${box.roman}` : (!compactPill ? box.text : "");
 
-      ctx.font = "italic 500 15px Georgia, serif";
+      const titleSize = mobile ? 12.5 : 14.5;
+      const subSize = mobile ? 10 : 11.5;
+
+      ctx.font = `italic 500 ${titleSize}px Georgia, serif`;
       const w1 = ctx.measureText(title).width;
-      ctx.font = "11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.font = `${subSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
       const w2 = sub ? ctx.measureText(sub).width : 0;
 
-      const padX = 16;
-      const h = sub ? 44 : 32;
+      const padX = mobile ? 12 : 16;
+      const h = sub ? (mobile ? 36 : 42) : (mobile ? 25 : 30);
       const tw = Math.max(w1, w2) + padX * 2;
       const tx = Math.max(12, Math.min(window.innerWidth - tw - 12, anchorX - tw / 2));
       const ty = Math.max(64, anchorY - h);
@@ -872,20 +863,24 @@
       ctx.strokeStyle = "rgba(255, 225, 185, 0.55)";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(tx, ty, tw, h, h / 2);
+      if (ctx.roundRect) {
+        ctx.roundRect(tx, ty, tw, h, h / 2);
+      } else {
+        ctx.rect(tx, ty, tw, h);
+      }
       ctx.fill();
       ctx.stroke();
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#fff1dc";
-      ctx.font = "italic 500 15px Georgia, serif";
-      ctx.fillText(title, tx + tw / 2, sub ? ty + 15 : ty + h / 2);
+      ctx.font = `italic 500 ${titleSize}px Georgia, serif`;
+      ctx.fillText(title, tx + tw / 2, sub ? ty + (mobile ? 12 : 14) : ty + h / 2);
 
       if (sub) {
         ctx.fillStyle = "rgba(245, 230, 211, 0.78)";
-        ctx.font = "11.5px -apple-system, BlinkMacSystemFont, sans-serif";
-        ctx.fillText(sub, tx + tw / 2, ty + 31);
+        ctx.font = `${subSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.fillText(sub, tx + tw / 2, ty + (mobile ? 26 : 30));
       }
       ctx.restore();
     }
@@ -896,7 +891,6 @@
       const centerY = getViewportCenterY();
       let elapsed = 0;
 
-      // Advance continuous pixel/text flow clock (gentle during 0-1.0s hero hold, full speed continuously after)
       let flowSpeedMult = 1.0;
       if (tour.active) {
         elapsed = now - tour.startTime;
@@ -909,7 +903,6 @@
       flowTime += dt * flowSpeedMult;
       shimmerTime += dt;
 
-      // 1. Camera choreography (runs for 20.0s, then settles on full portrait while text & music keep moving/looping)
       if (tour.active && tour.stops.length > 1) {
         if (elapsed < 950) {
           setStoryTitle("");
@@ -923,7 +916,6 @@
           setStoryTitle("");
         }
 
-        // Keep stop 0 locked onto the gently moving "I love you"
         const heroPos = getHeroWorldCenter();
         tour.stops[0].x = heroPos.x;
         tour.stops[0].y = heroPos.y;
@@ -1002,7 +994,6 @@
       const targetHold = pointer.down ? 1 : 0;
       pointer.holdAlpha += (targetHold - pointer.holdAlpha) * 0.18;
 
-      // 2. Render frame
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = "#0b0705";
       ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
@@ -1010,8 +1001,8 @@
       if (hasImage) {
         const wm = screenToWorld(pointer.x, pointer.y);
         const hovered = findWordAt(wm.x, wm.y);
+        const mobile = isCompactScreen();
 
-        // Determine active color spotlight (auto feature tour OR interactive desktop cursor)
         let spotX = 0, spotY = 0, spotR = 0, spotA = 0;
         if (tour.spotAlpha > 0.02) {
           spotX = cam.x; spotY = cam.y; spotR = tour.spotR; spotA = tour.spotAlpha;
@@ -1019,7 +1010,6 @@
           spotX = wm.x; spotY = wm.y; spotR = Math.max(85, 135 / Math.max(0.4, cam.zoom)); spotA = 0.95;
         }
 
-        // Composite moving text masked by stationary portrait tones onto compCanvas
         compCtx.setTransform(1, 0, 0, 1, 0, 0);
         compCtx.globalCompositeOperation = "source-over";
         compCtx.globalAlpha = 1;
@@ -1031,19 +1021,15 @@
         compCtx.scale(cam.zoom, cam.zoom);
         compCtx.translate(-cam.x, -cam.y);
 
-        // Clip strictly to the portrait square so wrapped rows never bleed outside
         compCtx.beginPath();
         compCtx.rect(0, 0, W, H);
         compCtx.clip();
 
-        // Step A: Draw the 4 continuously drifting text layers as alpha mask
         drawMovingTextLayers(compCtx);
 
-        // Step B: Fill those moving letters with the stationary warm-sepia portrait tones
         compCtx.globalCompositeOperation = "source-in";
         compCtx.drawImage(photoSepiaCanvas, 0, 0, W, H);
 
-        // Step C: Subtle continuous shimmering golden sheen sweeping across the moving text pixels
         compCtx.globalCompositeOperation = "source-atop";
         const sheenPos = ((shimmerTime * 0.14) % 1.8) - 0.4;
         const gx0 = (sheenPos - 0.28) * W;
@@ -1055,7 +1041,6 @@
         compCtx.fillStyle = sheen;
         compCtx.fillRect(0, 0, W, H);
 
-        // Step D: Paint vibrant real photo color strictly onto the moving letters inside the spotlight
         if (spotA > 0.02) {
           prepareColorSpotPatch(spotX, spotY, spotR);
           compCtx.globalCompositeOperation = "source-atop";
@@ -1065,13 +1050,11 @@
         }
         compCtx.restore();
 
-        // Blit composited moving-text portrait onto main canvas
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(compCanvas, 0, 0);
         ctx.restore();
 
-        // World-space overlays (hero glow, spotlight bloom halo, optional landmark debug)
         ctx.save();
         ctx.translate(window.innerWidth / 2, centerY);
         ctx.scale(cam.zoom, cam.zoom);
@@ -1101,10 +1084,10 @@
 
         if (showDebug) {
           const pts = detectedStops || DEFAULT_FACE_STOPS;
-          const r = 18 / cam.zoom;
+          const r = (mobile ? 10 : 16) / cam.zoom;
           ctx.save();
-          ctx.lineWidth = 2 / cam.zoom;
-          ctx.font = `bold ${14 / cam.zoom}px sans-serif`;
+          ctx.lineWidth = 1.6 / cam.zoom;
+          ctx.font = `bold ${(mobile ? 11 : 14) / cam.zoom}px sans-serif`;
           pts.forEach((p, idx) => {
             const px = W * p.x, py = H * p.y;
             ctx.strokeStyle = detectedStops ? "#5df5a6" : "#f5a65d";
@@ -1126,15 +1109,18 @@
         if (tour.spotAlpha > 0.04) {
           const centerWord = findWordAt(cam.x, cam.y);
           drawTouchRing(window.innerWidth / 2, centerY, tour.spotAlpha);
-          drawLanguagePill(centerWord, window.innerWidth / 2, centerY - 26, tour.spotAlpha, true);
+          drawLanguagePill(centerWord, window.innerWidth / 2, centerY - (mobile ? 16 : 22), tour.spotAlpha, true);
         }
 
-        // Interactive Touch-and-Hold Color Magnifier Loupe (renders live moving color text!)
+        // Interactive Touch-and-Hold Color Magnifier Loupe (compact & readable on iOS/mobile)
         if (pointer.holdAlpha > 0.02) {
-          const loupeR = Math.min(115, window.innerWidth * 0.28);
-          const loupeZoom = Math.max(cam.zoom * 3.4, 2.4);
+          const loupeR = mobile
+            ? Math.min(LOUPE_RADIUS_MOBILE, window.innerWidth * 0.16)
+            : Math.min(LOUPE_RADIUS_DESKTOP, window.innerWidth * 0.18);
+          // Scale loupe zoom relative to portrait fit size so text stays readable on phones instead of 16x over-zoomed
+          const loupeZoom = Math.max(cam.zoom * 2.8, getFitZoom() * 5.2);
           const lx = pointer.x;
-          const ly = pointer.isTouch ? Math.max(loupeR + 24, pointer.y - loupeR * 0.95) : pointer.y;
+          const ly = pointer.isTouch ? Math.max(loupeR + 68, pointer.y - loupeR - 22) : pointer.y;
           const lSize = Math.ceil(loupeR * 2 * dpr);
 
           if (loupeCanvas.width !== lSize || loupeCanvas.height !== lSize) {
@@ -1179,7 +1165,7 @@
             ctx.font = FONT_STACK;
             ctx.textBaseline = "top";
             ctx.shadowColor = "rgba(255, 220, 165, 1)";
-            ctx.shadowBlur = 10;
+            ctx.shadowBlur = 8;
             ctx.fillStyle = "#fff8ec";
             let hx = hovered.drawX;
             if (hx > W) hx -= W;
@@ -1189,16 +1175,16 @@
           ctx.restore();
 
           ctx.strokeStyle = "rgba(255, 225, 185, 0.72)";
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = mobile ? 1.2 : 1.5;
           ctx.stroke();
           ctx.restore();
 
           if (hovered) {
-            drawLanguagePill(hovered, lx, ly - loupeR - 14, pointer.holdAlpha, false);
+            drawLanguagePill(hovered, lx, ly - loupeR - 10, pointer.holdAlpha, false);
           }
         } else if (!tour.active && hovered && !pointer.isTouch && pointer.x > 0) {
           drawTouchRing(pointer.x, pointer.y, 0.75);
-          drawLanguagePill(hovered, pointer.x, pointer.y - 24, 1, false);
+          drawLanguagePill(hovered, pointer.x, pointer.y - 20, 1, false);
         }
       }
 
@@ -1240,7 +1226,6 @@
 
     document.getElementById("saveBtn").addEventListener("click", () => {
       if (!hasImage) return;
-      // Snapshot the live moving text at full 2400x2400 resolution
       const snap = document.createElement("canvas");
       snap.width = W; snap.height = H;
       const sctx = snap.getContext("2d");
@@ -1321,7 +1306,6 @@
       hasCustomAudio = false;
     });
 
-    // Hard loop guarantee: even if a browser fires "ended" on an MP3, restart immediately until page closes
     bgAudio.addEventListener("ended", () => {
       if (musicOn && hasCustomAudio) {
         bgAudio.currentTime = 0;
@@ -1378,8 +1362,8 @@
       requestAnimationFrame(step);
     }
 
-    function startAmbientFallback() {
-      hasCustomAudio = false;
+    function startAmbientFallback(disableCustom = false) {
+      if (disableCustom) hasCustomAudio = false;
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === "suspended") audioCtx.resume();
       if (!synthTimer) {
@@ -1397,9 +1381,19 @@
       if (hasCustomAudio && !bgAudio.error) {
         bgAudio.loop = true;
         bgAudio.volume = 0;
-        bgAudio.play().then(() => fadeAudio(0.45, 900)).catch(() => startAmbientFallback());
+        bgAudio.play()
+          .then(() => fadeAudio(0.45, 900))
+          .catch((err) => {
+            // On iOS Safari, autoplay after file picker can throw NotAllowedError — keep music.mp3 available for manual tap
+            if (err && err.name === "NotAllowedError") {
+              musicOn = false;
+              musicBtn.textContent = "♪ Music: Tap";
+            } else {
+              startAmbientFallback(true);
+            }
+          });
       } else {
-        startAmbientFallback();
+        startAmbientFallback(true);
       }
     }
 
