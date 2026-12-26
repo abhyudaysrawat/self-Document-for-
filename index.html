@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>I love you — in 120 languages</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500;1,600&display=swap" rel="stylesheet" />
   <style>
     * {
       box-sizing: border-box;
@@ -15,7 +18,7 @@
     html, body {
       background: #0b0705;
       color: #f5e6d3;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
       overflow: hidden;
       height: 100%;
       height: 100dvh;
@@ -24,6 +27,7 @@
       -webkit-user-select: none;
       touch-action: none;
       overscroll-behavior: none;
+      transition: background-color 0.6s ease;
     }
 
     canvas {
@@ -35,7 +39,7 @@
       -webkit-touch-callout: none;
     }
 
-    /* Top minimal controls */
+    /* Top minimal controls with Cinema Mode auto-hide */
     #topbar {
       position: fixed;
       top: 14px;
@@ -48,13 +52,19 @@
       gap: 6px;
       align-items: center;
       z-index: 30;
-      background: rgba(15, 10, 7, 0.72);
+      background: rgba(15, 10, 7, 0.70);
       border: 1px solid rgba(255, 218, 170, 0.18);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       padding: 5px 10px;
       border-radius: 999px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    #topbar.cinema-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(-10px);
     }
     .btn {
       background: #d8a15d;
@@ -66,7 +76,7 @@
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
-      transition: opacity 0.15s, transform 0.12s;
+      transition: opacity 0.15s, transform 0.12s, background-color 0.4s ease;
     }
     .btn:hover { opacity: 0.92; transform: translateY(-1px); }
     .btn.ghost {
@@ -76,7 +86,7 @@
     }
     input[type="file"] { display: none; }
 
-    /* Landing screen before a photo is picked */
+    /* Living translucent landing screen */
     #landing {
       position: fixed;
       inset: 0;
@@ -88,24 +98,30 @@
       padding: 24px;
       gap: 16px;
       z-index: 25;
-      background: radial-gradient(circle at center, #1a110b 0%, #0b0705 70%);
+      background: radial-gradient(circle at center, rgba(22, 14, 9, 0.56) 0%, rgba(11, 7, 5, 0.86) 72%);
+      transition: opacity 0.6s ease;
     }
     #landing h1 {
-      font-size: clamp(26px, 5vw, 42px);
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-style: italic;
+      font-size: clamp(32px, 6.2vw, 54px);
       font-weight: 400;
-      color: #f7dfc0;
-      letter-spacing: -0.01em;
+      color: #f9e3c6;
+      letter-spacing: 0.01em;
+      line-height: 1.12;
+      text-shadow: 0 4px 30px rgba(0, 0, 0, 0.85);
     }
     #landing p {
       max-width: 440px;
-      font-size: 15px;
-      line-height: 1.6;
-      color: rgba(245, 230, 211, 0.72);
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: rgba(245, 230, 211, 0.78);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
     }
     #landing .big-btn {
       margin-top: 8px;
-      padding: 12px 26px;
+      padding: 13px 28px;
       font-size: 14px;
       border-radius: 999px;
       background: #d8a15d;
@@ -113,39 +129,45 @@
       font-weight: 600;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       cursor: pointer;
-      box-shadow: 0 10px 30px rgba(216, 161, 93, 0.25);
+      box-shadow: 0 10px 32px rgba(216, 161, 93, 0.28);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    #landing .big-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 36px rgba(216, 161, 93, 0.38);
     }
     #landing small {
       font-size: 12px;
-      color: rgba(245, 230, 211, 0.45);
+      color: rgba(245, 230, 211, 0.52);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
-    /* Poetic story headline */
+    /* Editorial poetic story headline */
     #story-title {
       position: fixed;
-      top: 68px;
+      top: 56px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 15;
       pointer-events: none;
       text-align: center;
-      width: min(92vw, 540px);
-      font-family: Georgia, "Times New Roman", serif;
+      width: min(92vw, 560px);
+      font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
       font-style: italic;
-      font-size: clamp(20px, 3.6vw, 32px);
+      font-size: clamp(26px, 4.8vw, 42px);
       font-weight: 400;
-      color: rgba(255, 241, 222, 0.94);
-      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95);
+      letter-spacing: 0.02em;
+      color: rgba(255, 243, 226, 0.96);
+      text-shadow: 0 4px 28px rgba(0, 0, 0, 0.96);
       opacity: 0;
-      transition: opacity 0.65s ease;
+      transition: opacity 0.75s ease;
     }
     #story-title.show { opacity: 1; }
 
     /* Status toast */
     #status {
       position: fixed;
-      top: 62px;
+      top: 64px;
       right: 16px;
       z-index: 22;
       padding: 4px 10px;
@@ -170,25 +192,30 @@
       text-align: center;
       z-index: 12;
       pointer-events: none;
-      width: min(92vw, 560px);
+      width: min(92vw, 580px);
       opacity: 0;
-      transition: opacity 0.8s ease;
+      transition: opacity 0.85s ease;
     }
     #caption-wrap.visible { opacity: 1; }
     #caption {
-      font-size: clamp(13px, 2.2vw, 17px);
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(16px, 2.7vw, 22px);
       font-style: italic;
-      color: rgba(255, 236, 210, 0.85);
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
+      font-weight: 400;
+      letter-spacing: 0.015em;
+      color: rgba(255, 238, 216, 0.88);
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
       margin-bottom: 5px;
     }
     #hint {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-size: 10.5px;
-      letter-spacing: 0.08em;
+      font-size: 10px;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
-      color: rgba(255, 220, 175, 0.48);
+      color: rgba(255, 224, 185, 0.50);
+      transition: opacity 0.6s ease;
     }
+    #hint.cinema-hidden { opacity: 0; }
   </style>
 </head>
 <body>
@@ -200,8 +227,9 @@
   </div>
 
   <div id="topbar" style="display:none;">
-    <label class="btn">New Photo<input type="file" id="uploadTop" accept="image/*" /></label>
+    <label class="btn" id="newPhotoBtn">New Photo<input type="file" id="uploadTop" accept="image/*" /></label>
     <button class="btn ghost" id="replayBtn">Replay</button>
+    <button class="btn ghost" id="paletteBtn" title="Switch mood palette">◐ Sepia Gold</button>
     <button class="btn ghost" id="musicBtn">♪ Music: Off</button>
     <label class="btn ghost" title="Load your own MP3">♫ Song<input type="file" id="uploadMusic" accept="audio/*" /></label>
     <button class="btn ghost" id="saveBtn">Save PNG</button>
@@ -212,6 +240,7 @@
 
   <div id="caption-wrap">
     <div id="caption">I love you, in every language I could find until it became you</div>
+    <div id="hint">Touch &amp; paint color · Pinch to zoom · Replay anytime</div>
   </div>
 
   <canvas id="view"></canvas>
@@ -289,33 +318,79 @@
       ["Armenian", "Ես քեզ սիրում եմ", "Yes kez sirum em"], ["Georgian", "მიყვარხარ", "Miqvarkhar"]
     ];
 
+    // 3 Curated Aesthetic Palettes
+    const PALETTES = [
+      {
+        id: "sepia",
+        label: "Sepia Gold",
+        bg: "#0b0705",
+        tint: [255, 216, 168],
+        sheen: [255, 238, 208],
+        bloom: [255, 214, 160],
+        haloInner: [255, 224, 185],
+        haloOuter: [255, 195, 145],
+        dust: [255, 222, 173],
+        accent: "#d8a15d"
+      },
+      {
+        id: "rose",
+        label: "Rose Champagne",
+        bg: "#0d0709",
+        tint: [255, 210, 220],
+        sheen: [255, 228, 236],
+        bloom: [255, 194, 210],
+        haloInner: [255, 216, 226],
+        haloOuter: [236, 156, 178],
+        dust: [255, 208, 220],
+        accent: "#dfa0ae"
+      },
+      {
+        id: "noir",
+        label: "Silver Noir",
+        bg: "#07080a",
+        tint: [236, 240, 248],
+        sheen: [228, 238, 255],
+        bloom: [215, 228, 255],
+        haloInner: [230, 238, 255],
+        haloOuter: [172, 192, 228],
+        dust: [220, 232, 250],
+        accent: "#c6d0e3"
+      }
+    ];
+    let paletteIdx = 0;
+
     const W = 2400, H = 2400;
     const PHOTO_RES = 1024;
     const FONT_SIZE = 12;
     const LINE_HEIGHT = 13;
     const FONT_STACK = `600 ${FONT_SIZE}px Georgia, "Nirmala UI", "Meiryo", "Malgun Gothic", "Microsoft YaHei", serif`;
+    const DISPLAY_FONT = `"Cormorant Garamond", Georgia, serif`;
 
-    // Tuning knobs:
-    // FEATURE_ZOOM_SCALE: lower (1.15) = wider face context; higher (1.6) = closer crop
-    const FEATURE_ZOOM_SCALE = 1.35;
-    // Camera tour duration (20 seconds); camera settles after 20s while text & music keep living continuously
-    const SESSION_DURATION_MS = 20000;
-    // Alternating horizontal flow speeds (world px/sec) across 4 interleaved row layers
+    // Tuning knobs
+    const FEATURE_ZOOM_SCALE = 1.35;      // lower (1.15) = wider face context; higher (1.6) = closer crop
+    const SESSION_DURATION_MS = 20000;    // 20-second cinematic tour
     const LAYER_SPEEDS = [28, -34, 21, -25];
+    const SHARPEN_AMOUNT = 0.45;          // subtle edge crispness for eyes/lips on soft phone photos
+    const TRAIL_DURATION_MS = 1550;       // 1.55s decaying color paint trail
+    const PARTICLE_COUNT = 34;
 
     // Mobile/iOS hover-touch & glow sizing (CSS screen px)
-    const CURSOR_RADIUS_MOBILE = 5.5;      // Small touch ring radius on phones
-    const CURSOR_RADIUS_DESKTOP = 9;       // Hover ring radius on desktop
-    const TOUCH_GLOW_RADIUS_MOBILE = 36;   // Focused direct color-reveal glow under finger on iOS/mobile
-    const HOVER_GLOW_RADIUS_DESKTOP = 52;  // Focused hover color-reveal glow on desktop
-    const TOUR_GLOW_MAX_MOBILE = 52;       // Caps auto-tour glow radius on mobile screens
-    const DESKTOP_LOUPE_RADIUS = 76;       // Click-and-hold magnifier radius (desktop only)
+    const CURSOR_RADIUS_MOBILE = 5.5;
+    const CURSOR_RADIUS_DESKTOP = 9;
+    const TOUCH_GLOW_RADIUS_MOBILE = 36;
+    const HOVER_GLOW_RADIUS_DESKTOP = 52;
+    const TOUR_GLOW_MAX_MOBILE = 52;
+    const DESKTOP_LOUPE_RADIUS = 76;
 
     const view = document.getElementById("view");
     const ctx = view.getContext("2d");
+    const topbarEl = document.getElementById("topbar");
+    const newPhotoBtnEl = document.getElementById("newPhotoBtn");
+    const paletteBtnEl = document.getElementById("paletteBtn");
     const storyTitleEl = document.getElementById("story-title");
     const statusEl = document.getElementById("status");
     const captionWrapEl = document.getElementById("caption-wrap");
+    const hintEl = document.getElementById("hint");
 
     let statusTimer = null;
     function showStatus(msg, autoHideMs = 2400) {
@@ -327,14 +402,14 @@
       }
     }
 
-    // 4 interleaved transparent text-mask canvases so rows continuously glide in alternating directions at 60fps
+    // 4 interleaved transparent text-mask canvases for 60fps continuous drift
     const textLayers = LAYER_SPEEDS.map(() => {
       const c = document.createElement("canvas");
       c.width = W; c.height = H;
       return { canvas: c, ctx: c.getContext("2d") };
     });
 
-    // Stationary processed portrait tone canvases (masked dynamically by the moving text layers every frame)
+    // Portrait tone canvases (stationary monochrome/sepia base, real-color reveal, and soft highlight bloom)
     const photoSepiaCanvas = document.createElement("canvas");
     photoSepiaCanvas.width = PHOTO_RES; photoSepiaCanvas.height = PHOTO_RES;
     const photoSepiaCtx = photoSepiaCanvas.getContext("2d");
@@ -343,11 +418,40 @@
     photoColorCanvas.width = PHOTO_RES; photoColorCanvas.height = PHOTO_RES;
     const photoColorCtx = photoColorCanvas.getContext("2d");
 
-    // Screen-sized offscreen compositor for real-time moving-text masking
+    const BLOOM_RES = 256;
+    const photoBloomCanvas = document.createElement("canvas");
+    photoBloomCanvas.width = BLOOM_RES; photoBloomCanvas.height = BLOOM_RES;
+    const photoBloomCtx = photoBloomCanvas.getContext("2d");
+
+    const bloomSmallA = document.createElement("canvas");
+    bloomSmallA.width = 96; bloomSmallA.height = 96;
+    const bloomSmallACtx = bloomSmallA.getContext("2d");
+
+    const bloomSmallB = document.createElement("canvas");
+    bloomSmallB.width = 48; bloomSmallB.height = 48;
+    const bloomSmallBCtx = bloomSmallB.getContext("2d");
+
+    // Pre-computed feathered squircle vignette mask (eliminates hard square edges without dimming ears)
+    const VIG_RES = 256;
+    const vignetteCanvas = document.createElement("canvas");
+    vignetteCanvas.width = VIG_RES; vignetteCanvas.height = VIG_RES;
+    const vignetteCtx = vignetteCanvas.getContext("2d");
+
+    // Fast GPU fading color-trail buffers (1 blit per frame at 60fps even on iOS)
+    const TRAIL_RES = 384;
+    const trailMaskCanvas = document.createElement("canvas");
+    trailMaskCanvas.width = TRAIL_RES; trailMaskCanvas.height = TRAIL_RES;
+    const trailMaskCtx = trailMaskCanvas.getContext("2d");
+
+    const trailColorCanvas = document.createElement("canvas");
+    trailColorCanvas.width = TRAIL_RES; trailColorCanvas.height = TRAIL_RES;
+    const trailColorCtx = trailColorCanvas.getContext("2d");
+
+    // Screen-sized offscreen compositor
     const compCanvas = document.createElement("canvas");
     const compCtx = compCanvas.getContext("2d");
 
-    // Small offscreen buffers for feathered color spotlight & desktop click-hold loupe
+    // Small offscreen buffers for auto-tour feathered spotlight & desktop click-hold loupe
     const SPOT_RES = 256;
     const spotCanvas = document.createElement("canvas");
     spotCanvas.width = SPOT_RES; spotCanvas.height = SPOT_RES;
@@ -355,6 +459,33 @@
 
     const loupeCanvas = document.createElement("canvas");
     const loupeCtx = loupeCanvas.getContext("2d");
+
+    // Floating warm dust / bokeh particles with depth parallax
+    const particles = Array.from({ length: PARTICLE_COUNT }, (_, idx) => {
+      const s1 = Math.sin(idx * 12.9898) * 43758.5453;
+      const s2 = Math.sin(idx * 78.233 + 1.3) * 24634.6345;
+      const s3 = Math.sin(idx * 39.425 + 4.7) * 19531.2131;
+      const frac = (v) => v - Math.floor(v);
+      return {
+        nx: frac(s1),
+        ny: frac(s2),
+        z: 0.32 + frac(s3) * 0.68,
+        r: 1.0 + frac(s1 * 2.3) * 2.5,
+        vx: (frac(s2 * 1.7) - 0.5) * 0.011,
+        vy: -(0.005 + frac(s3 * 1.9) * 0.014),
+        phase: frac(s1 * 3.1) * Math.PI * 2,
+        twinkle: 0.9 + frac(s2 * 2.9) * 1.6
+      };
+    });
+
+    // Cached processed luminance & sharpened RGB for instant palette switching
+    let cachedToneData = null; // { lum: Float32Array, rgb: Uint8ClampedArray }
+    let currentSourceImg = null;
+    let currentCropInfo = null; // { scale, dw, dh, ox, oy }
+
+    // Fading color trail points
+    let colorTrail = [];
+    let lastTrailStamp = { x: -9999, y: -9999, t: 0 };
 
     let rows = [];
     let heroPhrase = null;
@@ -365,12 +496,16 @@
     let viewW = window.innerWidth;
     let viewH = window.innerHeight;
 
-    // Continuous motion clock (never stops — keeps all text & pixels alive forever)
+    // Continuous motion clocks
     let flowTime = 0;
     let shimmerTime = 0;
     let lastFrameNow = performance.now();
 
-    // 4-Stop Smart Order Fallback (Eyes -> More Visible Ear -> Lips -> Symmetrical Pull-Out)
+    // Cinema mode UI reveal timer
+    let uiForceVisibleUntil = 0;
+    let musicNeedsTap = false;
+
+    // 4-Stop Smart Order Fallback
     const DEFAULT_FACE_STOPS = [
       { name: "Left Eye",  x: 0.42, y: 0.42, zoomMult: 2.30, spotR: 175, moveMs: 1500, holdMs: 1100 },
       { name: "Right Eye", x: 0.58, y: 0.42, zoomMult: 2.30, spotR: 175, moveMs: 1300, holdMs: 1100 },
@@ -394,6 +529,44 @@
     const pinch = { active: false, startDist: 1, startZoom: 1, worldMid: { x: W / 2, y: H / 2 } };
     let currentTitle = "";
 
+    function getPalette() {
+      return PALETTES[paletteIdx];
+    }
+
+    function applyPaletteChrome() {
+      const pal = getPalette();
+      document.documentElement.style.background = pal.bg;
+      document.body.style.background = pal.bg;
+      paletteBtnEl.textContent = `◐ ${pal.label}`;
+      newPhotoBtnEl.style.background = pal.accent;
+    }
+
+    function buildVignetteMask() {
+      const imgData = vignetteCtx.createImageData(VIG_RES, VIG_RES);
+      const d = imgData.data;
+      for (let y = 0; y < VIG_RES; y++) {
+        const v = (y / (VIG_RES - 1)) * 2 - 1;
+        for (let x = 0; x < VIG_RES; x++) {
+          const u = (x / (VIG_RES - 1)) * 2 - 1;
+          const edgeDist = Math.max(Math.abs(u), Math.abs(v));
+          const radDist = Math.hypot(u, v);
+          // Squircle blend: 100% opaque across face + ears, seamlessly feathered along outer ~15%
+          const dist = 0.48 * edgeDist + 0.52 * radDist;
+          let a = 1;
+          if (dist > 0.74) {
+            const t = Math.min(1, (dist - 0.74) / 0.26);
+            a = 1 - (t * t * (3 - 2 * t));
+          }
+          const idx = (y * VIG_RES + x) * 4;
+          d[idx] = 255;
+          d[idx + 1] = 255;
+          d[idx + 2] = 255;
+          d[idx + 3] = Math.round(a * 255);
+        }
+      }
+      vignetteCtx.putImageData(imgData, 0, 0);
+    }
+
     function isCompactScreen() {
       return Math.min(viewW, viewH) <= 768 || pointer.isTouch;
     }
@@ -403,8 +576,8 @@
     }
 
     function getFitZoom() {
-      const availW = viewW * 0.92;
-      const availH = (viewH - 100) * 0.92;
+      const availW = viewW * 0.94;
+      const availH = (viewH - 88) * 0.94;
       return Math.min(availW / W, availH / H);
     }
 
@@ -490,7 +663,135 @@
       }
     }
 
-    // ---------------- IMPROVED MEDIAPIPE FACE LANDMARKER (4-STOP SMART ORDER) ----------------
+    // ---------------- EDGE-SHARPENING + PALETTE TONES + HIGHLIGHT BLOOM ----------------
+    function sharpenImageData(raw, size, amount) {
+      const out = new Uint8ClampedArray(raw.length);
+      const rowStride = size * 4;
+      for (let y = 0; y < size; y++) {
+        const yOff = y * rowStride;
+        const upOff = (y > 0 ? y - 1 : 0) * rowStride;
+        const dnOff = (y < size - 1 ? y + 1 : size - 1) * rowStride;
+        for (let x = 0; x < size; x++) {
+          const i = yOff + x * 4;
+          const l = x > 0 ? i - 4 : i;
+          const r = x < size - 1 ? i + 4 : i;
+          const u = upOff + x * 4;
+          const d = dnOff + x * 4;
+
+          for (let c = 0; c < 3; c++) {
+            const center = raw[i + c];
+            const blur = (raw[l + c] + raw[r + c] + raw[u + c] + raw[d + c]) * 0.25;
+            const sharp = center + (center - blur) * amount;
+            out[i + c] = sharp < 0 ? 0 : (sharp > 255 ? 255 : sharp);
+          }
+          out[i + 3] = 255;
+        }
+      }
+      return out;
+    }
+
+    function buildBasePortraitTones() {
+      if (!cachedToneData) return;
+      const pal = getPalette();
+      const { lumNorm } = cachedToneData;
+      const n = PHOTO_RES * PHOTO_RES;
+
+      const sepiaOut = photoSepiaCtx.createImageData(PHOTO_RES, PHOTO_RES);
+      const sd = sepiaOut.data;
+      const [tr, tg, tb] = pal.tint;
+
+      for (let p = 0; p < n; p++) {
+        const i = p * 4;
+        const lum = lumNorm[p];
+        const boost = 0.07 + 0.93 * Math.pow(lum, 1.14);
+        sd[i]     = tr * boost;
+        sd[i + 1] = tg * boost;
+        sd[i + 2] = tb * boost;
+        sd[i + 3] = 255;
+      }
+      photoSepiaCtx.putImageData(sepiaOut, 0, 0);
+
+      // Build soft, Safari-safe highlight bloom (eye catchlights, bright facial contours)
+      const bSrc = bloomSmallACtx.createImageData(96, 96);
+      const bd = bSrc.data;
+      const [br, bg, bb] = pal.bloom;
+      const step = PHOTO_RES / 96;
+
+      for (let by = 0; by < 96; by++) {
+        const sy = Math.min(PHOTO_RES - 1, Math.floor(by * step));
+        for (let bx = 0; bx < 96; bx++) {
+          const sx = Math.min(PHOTO_RES - 1, Math.floor(bx * step));
+          const lum = lumNorm[sy * PHOTO_RES + sx];
+          // Only brightest 28% highlights bloom
+          const h = lum > 0.72 ? Math.pow((lum - 0.72) / 0.28, 1.45) : 0;
+          const idx = (by * 96 + bx) * 4;
+          bd[idx]     = br * h;
+          bd[idx + 1] = bg * h;
+          bd[idx + 2] = bb * h;
+          bd[idx + 3] = Math.round(h * 255);
+        }
+      }
+      bloomSmallACtx.putImageData(bSrc, 0, 0);
+
+      // Two-pass smooth downsample/upsample produces a clean Gaussian-like glow on all iOS versions
+      bloomSmallBCtx.clearRect(0, 0, 48, 48);
+      bloomSmallBCtx.imageSmoothingEnabled = true;
+      bloomSmallBCtx.drawImage(bloomSmallA, 0, 0, 48, 48);
+
+      photoBloomCtx.clearRect(0, 0, BLOOM_RES, BLOOM_RES);
+      photoBloomCtx.imageSmoothingEnabled = true;
+      photoBloomCtx.drawImage(bloomSmallB, 0, 0, BLOOM_RES, BLOOM_RES);
+    }
+
+    function processCroppedPortrait(croppedCanvas) {
+      const raw = croppedCanvas.getContext("2d").getImageData(0, 0, PHOTO_RES, PHOTO_RES).data;
+      const sharp = sharpenImageData(raw, PHOTO_RES, SHARPEN_AMOUNT);
+
+      // 2%-98% autocontrast histogram
+      const hist = new Uint32Array(256);
+      for (let i = 0; i < sharp.length; i += 4) {
+        hist[Math.round(0.299 * sharp[i] + 0.587 * sharp[i + 1] + 0.114 * sharp[i + 2])]++;
+      }
+      const total = PHOTO_RES * PHOTO_RES;
+      let acc = 0;
+      let lumMin = 0, lumMax = 255;
+      for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= total * 0.02) { lumMin = i; break; } }
+      acc = 0;
+      for (let i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= total * 0.02) { lumMax = i; break; } }
+      if (lumMax <= lumMin) lumMax = lumMin + 1;
+
+      const lumNorm = new Float32Array(total);
+      const colorOut = photoColorCtx.createImageData(PHOTO_RES, PHOTO_RES);
+      const cd = colorOut.data;
+      const range = lumMax - lumMin;
+
+      for (let p = 0; p < total; p++) {
+        const i = p * 4;
+        const r = sharp[i], g = sharp[i + 1], b = sharp[i + 2];
+        const rawLum = 0.299 * r + 0.587 * g + 0.114 * b;
+        let lum = (rawLum - lumMin) / range;
+        lum = lum < 0 ? 0 : (lum > 1 ? 1 : lum);
+        lumNorm[p] = lum;
+
+        const boost = 0.07 + 0.93 * Math.pow(lum, 1.14);
+        const sat = 1.65;
+        const vr = rawLum + (r - rawLum) * sat;
+        const vg = rawLum + (g - rawLum) * sat;
+        const vb = rawLum + (b - rawLum) * sat;
+        const cBoost = 0.35 + 0.95 * Math.pow(lum, 0.82);
+
+        cd[i]     = Math.min(255, Math.max(0, vr * cBoost + 26 * boost));
+        cd[i + 1] = Math.min(255, Math.max(0, vg * cBoost + 18 * boost));
+        cd[i + 2] = Math.min(255, Math.max(0, vb * cBoost + 14 * boost));
+        cd[i + 3] = 255;
+      }
+
+      photoColorCtx.putImageData(colorOut, 0, 0);
+      cachedToneData = { lumNorm };
+      buildBasePortraitTones();
+    }
+
+    // ---------------- IMPROVED MEDIAPIPE FACE LANDMARKER (4-STOP SMART ORDER + FACE-AWARE CROP) ----------------
     let faceLandmarkerPromise = null;
     let detectedStops = null;
     let detectJobId = 0;
@@ -551,6 +852,7 @@
       const leftEyeView  = lm[468] ? { x: lm[468].x, y: lm[468].y } : avg([33, 133, 159, 145]);
       const rightEyeView = lm[473] ? { x: lm[473].x, y: lm[473].y } : avg([362, 263, 386, 374]);
       const lips = avg([0, 17, 13, 14]);
+      const faceCenter = avg([10, 152, 234, 454]);
 
       const edx = rightEyeView.x - leftEyeView.x;
       const edy = rightEyeView.y - leftEyeView.y;
@@ -595,73 +897,38 @@
         ? { name: "Right Ear", ...rightEarView }
         : { name: "Left Ear",  ...leftEarView };
 
-      return [
+      const stops = [
         { name: firstEye.name,   x: firstEye.x,   y: firstEye.y,   zoomMult: baseMult,        spotR: baseSpot,        moveMs: 1500, holdMs: 1100 },
         { name: secondEye.name,  x: secondEye.x,  y: secondEye.y,  zoomMult: baseMult,        spotR: baseSpot,        moveMs: 1300, holdMs: 1100 },
         { name: visibleEar.name, x: visibleEar.x, y: visibleEar.y, zoomMult: baseMult * 0.92, spotR: baseSpot,        moveMs: 1500, holdMs: 1200 },
         { name: "Lips",          x: lips.x,       y: lips.y,       zoomMult: baseMult * 1.06, spotR: baseSpot * 1.12, moveMs: 1600, holdMs: 1800 }
       ];
+
+      return { stops, faceCenter };
     }
 
     function loadPhoto(img) {
+      currentSourceImg = img;
+      colorTrail = [];
+
+      // Initial crop with portrait upper-third bias so tall phone selfies don't slice off foreheads
+      const scale = Math.max(PHOTO_RES / img.width, PHOTO_RES / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      const ox = (PHOTO_RES - dw) / 2;
+      const oy = dh > PHOTO_RES ? (PHOTO_RES - dh) * 0.28 : (PHOTO_RES - dh) / 2;
+      currentCropInfo = { scale, dw, dh, ox, oy };
+
       const tmp = document.createElement("canvas");
       tmp.width = PHOTO_RES; tmp.height = PHOTO_RES;
-      const tctx = tmp.getContext("2d");
+      tmp.getContext("2d").drawImage(img, ox, oy, dw, dh);
 
-      const scale = Math.max(PHOTO_RES / img.width, PHOTO_RES / img.height);
-      const dw = img.width * scale, dh = img.height * scale;
-      tctx.drawImage(img, (PHOTO_RES - dw) / 2, (PHOTO_RES - dh) / 2, dw, dh);
-      const raw = tctx.getImageData(0, 0, PHOTO_RES, PHOTO_RES).data;
-
-      const hist = new Uint32Array(256);
-      for (let i = 0; i < raw.length; i += 4) {
-        hist[Math.round(0.299 * raw[i] + 0.587 * raw[i + 1] + 0.114 * raw[i + 2])]++;
-      }
-      const total = PHOTO_RES * PHOTO_RES;
-      let acc = 0;
-      let lumMin = 0, lumMax = 255;
-      for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= total * 0.02) { lumMin = i; break; } }
-      acc = 0;
-      for (let i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= total * 0.02) { lumMax = i; break; } }
-      if (lumMax <= lumMin) lumMax = lumMin + 1;
-
-      const sepiaOut = photoSepiaCtx.createImageData(PHOTO_RES, PHOTO_RES);
-      const colorOut = photoColorCtx.createImageData(PHOTO_RES, PHOTO_RES);
-      const sd = sepiaOut.data;
-      const cd = colorOut.data;
-      const range = lumMax - lumMin;
-
-      for (let i = 0; i < raw.length; i += 4) {
-        const r = raw[i], g = raw[i + 1], b = raw[i + 2];
-        const rawLum = 0.299 * r + 0.587 * g + 0.114 * b;
-        let lum = (rawLum - lumMin) / range;
-        lum = Math.max(0, Math.min(1, lum));
-        const boost = 0.07 + 0.93 * Math.pow(lum, 1.15);
-
-        sd[i]     = 255 * boost;
-        sd[i + 1] = 216 * boost;
-        sd[i + 2] = 168 * boost;
-        sd[i + 3] = 255;
-
-        const sat = 1.65;
-        const vr = rawLum + (r - rawLum) * sat;
-        const vg = rawLum + (g - rawLum) * sat;
-        const vb = rawLum + (b - rawLum) * sat;
-        const cBoost = 0.35 + 0.95 * Math.pow(lum, 0.82);
-
-        cd[i]     = Math.min(255, Math.max(0, vr * cBoost + 28 * boost));
-        cd[i + 1] = Math.min(255, Math.max(0, vg * cBoost + 18 * boost));
-        cd[i + 2] = Math.min(255, Math.max(0, vb * cBoost + 14 * boost));
-        cd[i + 3] = 255;
-      }
-
-      photoSepiaCtx.putImageData(sepiaOut, 0, 0);
-      photoColorCtx.putImageData(colorOut, 0, 0);
+      processCroppedPortrait(tmp);
 
       hasImage = true;
       detectedStops = null;
       document.getElementById("landing").style.display = "none";
-      document.getElementById("topbar").style.display = "flex";
+      topbarEl.style.display = "flex";
       captionWrapEl.classList.add("visible");
 
       startTour();
@@ -670,9 +937,37 @@
       const jobId = ++detectJobId;
       showStatus("Detecting face…", 0);
       detectFaceStops(tmp)
-        .then((stops) => {
+        .then((res) => {
           if (jobId !== detectJobId) return;
-          if (stops) {
+          if (res && res.stops) {
+            let { stops, faceCenter } = res;
+
+            // Face-aware crop refinement: if source photo has room to shift, center the face cleanly
+            if (currentSourceImg && currentCropInfo) {
+              const { dw: cdw, dh: cdh, ox: ox0, oy: oy0 } = currentCropInfo;
+              const desiredDx = (0.50 - faceCenter.x) * PHOTO_RES;
+              const desiredDy = (0.47 - faceCenter.y) * PHOTO_RES;
+              const ox1 = Math.max(PHOTO_RES - cdw, Math.min(0, ox0 + desiredDx));
+              const oy1 = Math.max(PHOTO_RES - cdh, Math.min(0, oy0 + desiredDy));
+              const normShiftX = (ox1 - ox0) / PHOTO_RES;
+              const normShiftY = (oy1 - oy0) / PHOTO_RES;
+
+              if (Math.hypot(normShiftX, normShiftY) > 0.025) {
+                currentCropInfo.ox = ox1;
+                currentCropInfo.oy = oy1;
+                const recrop = document.createElement("canvas");
+                recrop.width = PHOTO_RES; recrop.height = PHOTO_RES;
+                recrop.getContext("2d").drawImage(currentSourceImg, ox1, oy1, cdw, cdh);
+                processCroppedPortrait(recrop);
+
+                stops = stops.map((s) => ({
+                  ...s,
+                  x: Math.max(0.05, Math.min(0.95, s.x + normShiftX)),
+                  y: Math.max(0.05, Math.min(0.95, s.y + normShiftY))
+                }));
+              }
+            }
+
             detectedStops = stops;
             if (tour.active && tour.stops.length >= stops.length + 3) {
               const fitZoom = getFitZoom();
@@ -684,15 +979,15 @@
                 tour.stops[idx + 2].spotR = s.spotR;
               });
             }
-            showStatus(`Face locked (${stops[2].name}) ✓`, 2200);
+            showStatus(`Face locked (${stops[2].name}) ✓`, 2000);
           } else {
-            showStatus("No face found — using defaults", 2200);
+            showStatus("No face found — using defaults", 2000);
           }
         })
         .catch((err) => {
           if (jobId !== detectJobId) return;
           console.warn("MediaPipe fallback:", err);
-          showStatus("Using default framing", 2200);
+          showStatus("Using default framing", 2000);
         });
     }
 
@@ -711,6 +1006,8 @@
 
     function startTour() {
       flowTime = 0;
+      colorTrail = [];
+      uiForceVisibleUntil = 0;
 
       const fitZoom = getFitZoom();
       const heroPos = getHeroWorldCenter();
@@ -747,6 +1044,13 @@
       cam.zoom = cam.tZoom = startZoom;
     }
 
+    function updateCinemaChrome(now) {
+      if (!hasImage) return;
+      const shouldHide = tour.active && !musicNeedsTap && now > uiForceVisibleUntil;
+      topbarEl.classList.toggle("cinema-hidden", shouldHide);
+      hintEl.classList.toggle("cinema-hidden", shouldHide);
+    }
+
     function setStoryTitle(text) {
       if (text === currentTitle) return;
       currentTitle = text;
@@ -778,6 +1082,53 @@
         }
       }
       return null;
+    }
+
+    function addTrailPoint(wx, wy, worldR, now) {
+      if (wx < 0 || wx > W || wy < 0 || wy > H) return;
+      const dist = Math.hypot(wx - lastTrailStamp.x, wy - lastTrailStamp.y);
+      if (dist < worldR * 0.24 && now - lastTrailStamp.t < 65) return;
+      lastTrailStamp = { x: wx, y: wy, t: now };
+      colorTrail.push({ wx, wy, worldR, bornAt: now });
+      if (colorTrail.length > 30) colorTrail.shift();
+    }
+
+    // Composites all live fading color-trail stamps into a single 384x384 texture (1 blit!)
+    function updateTrailOverlay(now) {
+      while (colorTrail.length && now - colorTrail[0].bornAt > TRAIL_DURATION_MS) {
+        colorTrail.shift();
+      }
+      if (!colorTrail.length) return false;
+
+      trailMaskCtx.clearRect(0, 0, TRAIL_RES, TRAIL_RES);
+      const scale = TRAIL_RES / W;
+
+      for (let i = 0; i < colorTrail.length; i++) {
+        const pt = colorTrail[i];
+        const age = (now - pt.bornAt) / TRAIL_DURATION_MS;
+        if (age >= 1) continue;
+        const alpha = Math.pow(1 - age, 1.55);
+        const cx = pt.wx * scale;
+        const cy = pt.wy * scale;
+        const cr = Math.max(4, pt.worldR * scale * (1 + age * 0.14));
+
+        const grad = trailMaskCtx.createRadialGradient(cx, cy, cr * 0.08, cx, cy, cr);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+        grad.addColorStop(0.55, `rgba(255, 255, 255, ${alpha * 0.72})`);
+        grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+        trailMaskCtx.fillStyle = grad;
+        trailMaskCtx.beginPath();
+        trailMaskCtx.arc(cx, cy, cr, 0, Math.PI * 2);
+        trailMaskCtx.fill();
+      }
+
+      trailColorCtx.globalCompositeOperation = "source-over";
+      trailColorCtx.clearRect(0, 0, TRAIL_RES, TRAIL_RES);
+      trailColorCtx.drawImage(photoColorCanvas, 0, 0, TRAIL_RES, TRAIL_RES);
+      trailColorCtx.globalCompositeOperation = "destination-in";
+      trailColorCtx.drawImage(trailMaskCanvas, 0, 0);
+      trailColorCtx.globalCompositeOperation = "source-over";
+      return true;
     }
 
     function drawMovingTextLayers(targetCtx) {
@@ -817,18 +1168,55 @@
       spotCtx.globalCompositeOperation = "source-over";
     }
 
-    function drawSpotlightHalo(wx, wy, worldRadius, alpha) {
+    function drawSpotlightHalo(wx, wy, worldRadius, alpha, energyBoost = 0) {
       if (alpha <= 0.01) return;
+      const pal = getPalette();
+      const [ir, ig, ib] = pal.haloInner;
+      const [or, og, ob] = pal.haloOuter;
+      const boost = 1 + energyBoost * 0.35;
+
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      const halo = ctx.createRadialGradient(wx, wy, 0, wx, wy, worldRadius * 0.8);
-      halo.addColorStop(0, `rgba(255, 224, 185, ${0.18 * alpha})`);
-      halo.addColorStop(0.55, `rgba(255, 195, 145, ${0.06 * alpha})`);
-      halo.addColorStop(1, "rgba(255, 195, 145, 0)");
+      const halo = ctx.createRadialGradient(wx, wy, 0, wx, wy, worldRadius * 0.85);
+      halo.addColorStop(0, `rgba(${ir}, ${ig}, ${ib}, ${Math.min(0.4, 0.18 * alpha * boost)})`);
+      halo.addColorStop(0.55, `rgba(${or}, ${og}, ${ob}, ${0.065 * alpha * boost})`);
+      halo.addColorStop(1, `rgba(${or}, ${og}, ${ob}, 0)`);
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(wx, wy, worldRadius * 0.8, 0, Math.PI * 2);
+      ctx.arc(wx, wy, worldRadius * 0.85, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    function drawDustParticles(dt, energy) {
+      const pal = getPalette();
+      const [dr, dg, db] = pal.dust;
+      const panShiftX = hasImage ? ((cam.x - W / 2) / W) : 0;
+      const panShiftY = hasImage ? ((cam.y - H / 2) / H) : 0;
+      const zoomScale = hasImage ? Math.min(1.6, Math.max(0.85, 0.88 + cam.zoom * 0.14)) : 1;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.nx = (p.nx + p.vx * dt + 1) % 1;
+        p.ny = (p.ny + p.vy * dt + 1) % 1;
+
+        const px = ((p.nx - panShiftX * p.z * 0.35) % 1 + 1) % 1 * viewW;
+        const py = ((p.ny - panShiftY * p.z * 0.35) % 1 + 1) % 1 * viewH;
+        const twinkle = 0.45 + 0.55 * Math.sin(shimmerTime * p.twinkle + p.phase);
+        const alpha = (0.12 + 0.24 * p.z) * twinkle * (1 + energy * 0.55);
+        const rad = p.r * (0.65 + p.z * 0.75) * zoomScale;
+
+        const g = ctx.createRadialGradient(px, py, 0, px, py, rad * 2.6);
+        g.addColorStop(0, `rgba(${dr}, ${dg}, ${db}, ${Math.min(0.85, alpha)})`);
+        g.addColorStop(0.45, `rgba(${dr}, ${dg}, ${db}, ${alpha * 0.35})`);
+        g.addColorStop(1, `rgba(${dr}, ${dg}, ${db}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, rad * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -865,22 +1253,22 @@
       const title = box.lang;
       const sub = !compactPill && box.roman ? `${box.text}  ·  ${box.roman}` : (!compactPill ? box.text : "");
 
-      const titleSize = mobile ? 12 : 14;
+      const titleSize = mobile ? 14 : 16.5;
       const subSize = mobile ? 9.5 : 11;
 
-      ctx.font = `italic 500 ${titleSize}px Georgia, serif`;
+      ctx.font = `italic 500 ${titleSize}px ${DISPLAY_FONT}`;
       const w1 = ctx.measureText(title).width;
       ctx.font = `${subSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
       const w2 = sub ? ctx.measureText(sub).width : 0;
 
-      const padX = mobile ? 11 : 15;
-      const h = sub ? (mobile ? 34 : 40) : (mobile ? 23 : 28);
+      const padX = mobile ? 12 : 16;
+      const h = sub ? (mobile ? 35 : 41) : (mobile ? 24 : 29);
       const tw = Math.min(viewW - 24, Math.max(w1, w2) + padX * 2);
       const tx = Math.max(12, Math.min(viewW - tw - 12, anchorX - tw / 2));
       const ty = Math.max(64, anchorY - h);
 
       ctx.fillStyle = "rgba(18, 12, 8, 0.82)";
-      ctx.strokeStyle = "rgba(255, 225, 185, 0.52)";
+      ctx.strokeStyle = "rgba(255, 225, 185, 0.50)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       if (ctx.roundRect) {
@@ -894,36 +1282,226 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#fff1dc";
-      ctx.font = `italic 500 ${titleSize}px Georgia, serif`;
-      ctx.fillText(title, tx + tw / 2, sub ? ty + (mobile ? 11.5 : 13.5) : ty + h / 2, tw - padX);
+      ctx.font = `italic 500 ${titleSize}px ${DISPLAY_FONT}`;
+      ctx.fillText(title, tx + tw / 2, sub ? ty + (mobile ? 12 : 14) : ty + h / 2, tw - padX);
 
       if (sub) {
         ctx.fillStyle = "rgba(245, 230, 211, 0.78)";
         ctx.font = `${subSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
-        ctx.fillText(sub, tx + tw / 2, ty + (mobile ? 24.5 : 28.5), tw - padX);
+        ctx.fillText(sub, tx + tw / 2, ty + (mobile ? 25 : 29.5), tw - padX);
       }
       ctx.restore();
     }
 
+    // ---------------- AUDIO ANALYSER & CONTINUOUS LOOPING MUSIC ----------------
+    const bgAudio = document.getElementById("bgAudio");
+    const musicBtn = document.getElementById("musicBtn");
+    bgAudio.loop = true;
+
+    let musicOn = false;
+    let hasCustomAudio = !bgAudio.error;
+    let customAudioUrl = null;
+    let audioCtx = null;
+    let analyser = null;
+    let freqBins = null;
+    let mediaElSource = null;
+    let synthTimer = null;
+    let fadeToken = 0;
+    let audioEnergy = 0;
+
+    function ensureAnalyser() {
+      if (!audioCtx) return null;
+      if (!analyser) {
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.84;
+        freqBins = new Uint8Array(analyser.frequencyBinCount);
+        analyser.connect(audioCtx.destination);
+      }
+      return analyser;
+    }
+
+    function tryConnectMediaAnalyser() {
+      // Only route <audio> through Web Audio once AudioContext is actively running (prevents iOS mute quirks)
+      if (mediaElSource || !audioCtx || audioCtx.state !== "running") return;
+      try {
+        const an = ensureAnalyser();
+        mediaElSource = audioCtx.createMediaElementSource(bgAudio);
+        mediaElSource.connect(an);
+      } catch (_) {
+        // Ignore if already attached or restricted; fallback ambient pulse handles visuals cleanly
+      }
+    }
+
+    function sampleAudioEnergy() {
+      let target = 0;
+      if (musicOn) {
+        if (analyser && freqBins && audioCtx && audioCtx.state === "running" && (!hasCustomAudio || mediaElSource)) {
+          analyser.getByteFrequencyData(freqBins);
+          let sum = 0;
+          const endBin = Math.min(20, freqBins.length);
+          for (let i = 1; i < endBin; i++) sum += freqBins[i];
+          target = Math.min(1, (sum / ((endBin - 1) * 255)) * 1.45);
+        } else {
+          // Gentle organic breathing fallback when audio plays natively outside Web Audio
+          target = 0.24 + 0.16 * Math.sin(shimmerTime * 1.85) + 0.08 * Math.sin(shimmerTime * 3.1);
+        }
+      }
+      audioEnergy += (target - audioEnergy) * 0.12;
+      return audioEnergy;
+    }
+
+    bgAudio.addEventListener("error", () => {
+      hasCustomAudio = false;
+    });
+
+    bgAudio.addEventListener("ended", () => {
+      if (musicOn && hasCustomAudio) {
+        bgAudio.currentTime = 0;
+        bgAudio.play().catch(() => {});
+      }
+    });
+
+    const CHORDS = [
+      [261.63, 329.63, 392.00, 493.88],
+      [220.00, 261.63, 329.63, 392.00],
+      [174.61, 220.00, 261.63, 329.63],
+      [196.00, 246.94, 293.66, 392.00],
+    ];
+    let chordIdx = 0;
+
+    function playAmbientChord() {
+      if (!audioCtx || !musicOn || hasCustomAudio) return;
+      const now = audioCtx.currentTime;
+      const notes = CHORDS[chordIdx % CHORDS.length];
+      chordIdx++;
+      const dest = ensureAnalyser() || audioCtx.destination;
+
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.12);
+
+        gain.gain.setValueAtTime(0.0001, now + i * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.045, now + i * 0.12 + 0.6);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 4.2);
+
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(now + i * 0.12);
+        osc.stop(now + i * 0.12 + 4.3);
+      });
+    }
+
+    function fadeAudio(targetVol, durationMs = 800, onDone = null) {
+      const token = ++fadeToken;
+      const startVol = bgAudio.volume;
+      const startTime = performance.now();
+      function step(now) {
+        if (token !== fadeToken) return;
+        const t = Math.min(1, (now - startTime) / durationMs);
+        bgAudio.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * t));
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          if (targetVol === 0) bgAudio.pause();
+          if (onDone) onDone();
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function startAmbientFallback(disableCustom = false) {
+      if (disableCustom) hasCustomAudio = false;
+      musicNeedsTap = false;
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      ensureAnalyser();
+      if (!synthTimer) {
+        playAmbientChord();
+        synthTimer = setInterval(playAmbientChord, 3800);
+      }
+    }
+
+    function startMusic() {
+      if (musicOn) return;
+      musicOn = true;
+      musicNeedsTap = false;
+      fadeToken++;
+      musicBtn.textContent = "♪ Music: On";
+
+      if (hasCustomAudio && !bgAudio.error) {
+        // Attempt to unlock AudioContext for live music-reactive glow
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume().then(() => tryConnectMediaAnalyser()).catch(() => {});
+          } else {
+            tryConnectMediaAnalyser();
+          }
+        } catch (_) {}
+
+        bgAudio.loop = true;
+        bgAudio.volume = 0;
+        bgAudio.play()
+          .then(() => {
+            fadeAudio(0.45, 900);
+            tryConnectMediaAnalyser();
+          })
+          .catch((err) => {
+            if (err && err.name === "NotAllowedError") {
+              musicOn = false;
+              musicNeedsTap = true;
+              musicBtn.textContent = "♪ Music: Tap";
+            } else {
+              startAmbientFallback(true);
+            }
+          });
+      } else {
+        startAmbientFallback(true);
+      }
+    }
+
+    function stopMusic() {
+      fadeToken++;
+      musicOn = false;
+      musicNeedsTap = false;
+      musicBtn.textContent = "♪ Music: Off";
+      if (synthTimer) {
+        clearInterval(synthTimer);
+        synthTimer = null;
+      }
+      if (hasCustomAudio) {
+        fadeAudio(0, 500);
+      }
+    }
+
+    // ---------------- MAIN RENDER LOOP ----------------
     function render(now = performance.now()) {
       const dt = Math.min(0.05, Math.max(0, (now - lastFrameNow) / 1000));
       lastFrameNow = now;
       const centerY = getViewportCenterY();
+      const pal = getPalette();
+      const energy = sampleAudioEnergy();
       let elapsed = 0;
 
       let flowSpeedMult = 1.0;
-      if (tour.active) {
+      if (hasImage && tour.active) {
         elapsed = now - tour.startTime;
         if (elapsed < 1000) {
           flowSpeedMult = 0.25;
         } else if (elapsed < 1800) {
           flowSpeedMult = 0.25 + 0.75 * ((elapsed - 1000) / 800);
         }
+      } else if (!hasImage) {
+        // Gentle atmospheric drift behind the landing screen
+        flowSpeedMult = 0.55;
       }
       flowTime += dt * flowSpeedMult;
       shimmerTime += dt;
 
-      if (tour.active && tour.stops.length > 1) {
+      if (hasImage && tour.active && tour.stops.length > 1) {
         if (elapsed < 950) {
           setStoryTitle("");
         } else if (elapsed < 1750) {
@@ -1003,7 +1581,7 @@
 
         const targetSpot = tour.inFeatureTour ? 1 : 0;
         tour.spotAlpha += (targetSpot - tour.spotAlpha) * 0.12;
-      } else {
+      } else if (hasImage) {
         tour.inFeatureTour = false;
         tour.spotAlpha += (0 - tour.spotAlpha) * 0.12;
         if (!pinch.active) {
@@ -1013,83 +1591,47 @@
         }
       }
 
-      // Smooth fade for mobile direct hover-touch glow vs desktop click-hold magnifier
-      const wantTouchGlow = pointer.isTouch && pointer.down && !pinch.active;
-      const wantDesktopLoupe = !pointer.isTouch && pointer.down;
+      updateCinemaChrome(now);
+
+      const wantTouchGlow = hasImage && pointer.isTouch && pointer.down && !pinch.active;
+      const wantDesktopLoupe = hasImage && !pointer.isTouch && pointer.down;
       pointer.touchGlowAlpha += ((wantTouchGlow ? 1 : 0) - pointer.touchGlowAlpha) * 0.22;
       pointer.desktopLoupeAlpha += ((wantDesktopLoupe ? 1 : 0) - pointer.desktopLoupeAlpha) * 0.18;
 
+      // Clear main canvas with active palette backdrop
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = "#0b0705";
+      ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      if (hasImage) {
-        const wm = screenToWorld(pointer.x, pointer.y);
-        const hovered = findWordAt(wm.x, wm.y);
-        const mobile = isCompactScreen();
+      // Subtle music-reactive ambient radial aura behind the portrait
+      const [hr, hg, hb] = pal.haloOuter;
+      const auraAlpha = hasImage ? (0.07 + energy * 0.11) : 0.08;
+      const auraR = Math.max(viewW, viewH) * (0.48 + energy * 0.06);
+      const aura = ctx.createRadialGradient(viewW / 2, centerY, 0, viewW / 2, centerY, auraR);
+      aura.addColorStop(0, `rgba(${hr}, ${hg}, ${hb}, ${auraAlpha})`);
+      aura.addColorStop(1, `rgba(${hr}, ${hg}, ${hb}, 0)`);
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, viewW, viewH);
 
-        // Active color spotlight:
-        // 1) Auto-tour (capped cleanly on mobile screens)
-        // 2) Direct hover-touch glow on iOS/mobile (tight 36px screen radius — no huge magnifier bubble!)
-        // 3) Direct hover glow on desktop mouse
-        let spotX = 0, spotY = 0, spotR = 0, spotA = 0;
-        if (tour.spotAlpha > 0.02) {
-          spotX = cam.x;
-          spotY = cam.y;
-          spotR = mobile
-            ? Math.min(tour.spotR, TOUR_GLOW_MAX_MOBILE / Math.max(0.1, cam.zoom))
-            : tour.spotR;
-          spotA = tour.spotAlpha;
-        } else if (pointer.touchGlowAlpha > 0.02 && pointer.x > 0) {
-          spotX = wm.x;
-          spotY = wm.y;
-          spotR = TOUCH_GLOW_RADIUS_MOBILE / Math.max(0.1, cam.zoom);
-          spotA = pointer.touchGlowAlpha * 0.96;
-        } else if (!tour.active && !pointer.isTouch && pointer.x > 0 && !pointer.down) {
-          spotX = wm.x;
-          spotY = wm.y;
-          spotR = HOVER_GLOW_RADIUS_DESKTOP / Math.max(0.1, cam.zoom);
-          spotA = 0.95;
-        }
-
+      if (!hasImage) {
+        // Living landing screen: faint drifting 120-language tapestry + gold dust
+        const fitZ = Math.max(viewW / W, viewH / H) * 1.05;
         compCtx.setTransform(1, 0, 0, 1, 0, 0);
         compCtx.globalCompositeOperation = "source-over";
-        compCtx.globalAlpha = 1;
         compCtx.clearRect(0, 0, compCanvas.width, compCanvas.height);
 
         compCtx.save();
         compCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         compCtx.translate(viewW / 2, centerY);
-        compCtx.scale(cam.zoom, cam.zoom);
-        compCtx.translate(-cam.x, -cam.y);
-
-        compCtx.beginPath();
-        compCtx.rect(0, 0, W, H);
-        compCtx.clip();
-
+        compCtx.scale(fitZ, fitZ);
+        compCtx.translate(-W / 2, -H / 2);
         drawMovingTextLayers(compCtx);
-
         compCtx.globalCompositeOperation = "source-in";
-        compCtx.drawImage(photoSepiaCanvas, 0, 0, W, H);
-
-        compCtx.globalCompositeOperation = "source-atop";
-        const sheenPos = ((shimmerTime * 0.14) % 1.8) - 0.4;
-        const gx0 = (sheenPos - 0.28) * W;
-        const gx1 = (sheenPos + 0.28) * W;
-        const sheen = compCtx.createLinearGradient(gx0, 0, gx1, H * 0.65);
-        sheen.addColorStop(0, "rgba(255, 232, 195, 0)");
-        sheen.addColorStop(0.5, "rgba(255, 238, 208, 0.14)");
-        sheen.addColorStop(1, "rgba(255, 232, 195, 0)");
-        compCtx.fillStyle = sheen;
+        const [tr, tg, tb] = pal.tint;
+        compCtx.fillStyle = `rgba(${tr}, ${tg}, ${tb}, 0.24)`;
         compCtx.fillRect(0, 0, W, H);
-
-        if (spotA > 0.02) {
-          prepareColorSpotPatch(spotX, spotY, spotR);
-          compCtx.globalCompositeOperation = "source-atop";
-          compCtx.globalAlpha = spotA;
-          compCtx.drawImage(spotCanvas, spotX - spotR, spotY - spotR, spotR * 2, spotR * 2);
-          compCtx.globalAlpha = 1;
-        }
+        compCtx.globalCompositeOperation = "destination-in";
+        compCtx.drawImage(vignetteCanvas, 0, 0, W, H);
         compCtx.restore();
 
         ctx.save();
@@ -1097,149 +1639,264 @@
         ctx.drawImage(compCanvas, 0, 0);
         ctx.restore();
 
-        ctx.save();
-        ctx.translate(viewW / 2, centerY);
-        ctx.scale(cam.zoom, cam.zoom);
-        ctx.translate(-cam.x, -cam.y);
+        drawDustParticles(dt, 0.2);
+        requestAnimationFrame(render);
+        return;
+      }
 
-        if (tour.active && heroPhrase) {
-          const fadeOut = 1 - Math.min(1, Math.max(0, (elapsed - 1000) / 1300));
-          if (fadeOut > 0.01) {
-            const ox = getLayerOffsetX(heroLayerIdx);
-            const oy = getLayerOffsetY(heroLayerIdx);
-            let hx = heroPhrase.x0 + ox;
-            if (hx > W) hx -= W;
-            ctx.save();
-            ctx.font = FONT_STACK;
-            ctx.textBaseline = "top";
-            ctx.shadowColor = "rgba(255, 200, 130, 1)";
-            ctx.shadowBlur = 14 * fadeOut;
-            ctx.fillStyle = `rgba(255, 246, 230, ${fadeOut})`;
-            ctx.fillText(heroPhrase.text, hx, heroPhrase.y + oy);
-            ctx.restore();
-          }
-        }
+      // Main Portrait Render
+      const wm = screenToWorld(pointer.x, pointer.y);
+      const hovered = findWordAt(wm.x, wm.y);
+      const mobile = isCompactScreen();
 
-        if (spotA > 0.02) {
-          drawSpotlightHalo(spotX, spotY, spotR, spotA);
-        }
+      // Feed fading color trails while touching on mobile or hovering on desktop
+      if (wantTouchGlow && pointer.x > 0) {
+        addTrailPoint(wm.x, wm.y, TOUCH_GLOW_RADIUS_MOBILE / Math.max(0.1, cam.zoom), now);
+      } else if (!tour.active && !pointer.isTouch && pointer.x > 0 && !pointer.down) {
+        addTrailPoint(wm.x, wm.y, HOVER_GLOW_RADIUS_DESKTOP / Math.max(0.1, cam.zoom), now);
+      }
 
-        if (showDebug) {
-          const pts = detectedStops || DEFAULT_FACE_STOPS;
-          const r = (mobile ? 10 : 16) / cam.zoom;
+      const hasTrail = updateTrailOverlay(now);
+
+      // Active sharp spotlight (auto-tour OR current fingertip/cursor)
+      let spotX = 0, spotY = 0, spotR = 0, spotA = 0;
+      if (tour.spotAlpha > 0.02) {
+        spotX = cam.x;
+        spotY = cam.y;
+        spotR = mobile
+          ? Math.min(tour.spotR, TOUR_GLOW_MAX_MOBILE / Math.max(0.1, cam.zoom))
+          : tour.spotR;
+        spotA = tour.spotAlpha;
+      } else if (pointer.touchGlowAlpha > 0.02 && pointer.x > 0) {
+        spotX = wm.x;
+        spotY = wm.y;
+        spotR = TOUCH_GLOW_RADIUS_MOBILE / Math.max(0.1, cam.zoom);
+        spotA = pointer.touchGlowAlpha * 0.96;
+      } else if (!tour.active && !pointer.isTouch && pointer.x > 0 && !pointer.down) {
+        spotX = wm.x;
+        spotY = wm.y;
+        spotR = HOVER_GLOW_RADIUS_DESKTOP / Math.max(0.1, cam.zoom);
+        spotA = 0.95;
+      }
+
+      // Composite moving text masked by portrait tones + fading trails + feathered vignette
+      compCtx.setTransform(1, 0, 0, 1, 0, 0);
+      compCtx.globalCompositeOperation = "source-over";
+      compCtx.globalAlpha = 1;
+      compCtx.clearRect(0, 0, compCanvas.width, compCanvas.height);
+
+      compCtx.save();
+      compCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      compCtx.translate(viewW / 2, centerY);
+      compCtx.scale(cam.zoom, cam.zoom);
+      compCtx.translate(-cam.x, -cam.y);
+
+      compCtx.beginPath();
+      compCtx.rect(0, 0, W, H);
+      compCtx.clip();
+
+      // Step A: Draw the 4 continuously drifting text layers
+      drawMovingTextLayers(compCtx);
+
+      // Step B: Fill moving letters with sharpened palette portrait tones
+      compCtx.globalCompositeOperation = "source-in";
+      compCtx.drawImage(photoSepiaCanvas, 0, 0, W, H);
+
+      // Step C: Music-reactive golden sheen sweeping softly across the moving strokes
+      compCtx.globalCompositeOperation = "source-atop";
+      const [shr, shg, shb] = pal.sheen;
+      const sheenAlpha = 0.13 + energy * 0.12;
+      const sheenPos = ((shimmerTime * 0.14) % 1.8) - 0.4;
+      const gx0 = (sheenPos - 0.28) * W;
+      const gx1 = (sheenPos + 0.28) * W;
+      const sheen = compCtx.createLinearGradient(gx0, 0, gx1, H * 0.65);
+      sheen.addColorStop(0, `rgba(${shr}, ${shg}, ${shb}, 0)`);
+      sheen.addColorStop(0.5, `rgba(${shr}, ${shg}, ${shb}, ${sheenAlpha})`);
+      sheen.addColorStop(1, `rgba(${shr}, ${shg}, ${shb}, 0)`);
+      compCtx.fillStyle = sheen;
+      compCtx.fillRect(0, 0, W, H);
+
+      // Step D: Paint 1.5s decaying real-color trails directly onto the drifting letters
+      if (hasTrail) {
+        compCtx.globalCompositeOperation = "source-atop";
+        compCtx.globalAlpha = 0.94;
+        compCtx.drawImage(trailColorCanvas, 0, 0, W, H);
+        compCtx.globalAlpha = 1;
+      }
+
+      // Step E: Paint live spotlight color on active feature / fingertip
+      if (spotA > 0.02) {
+        prepareColorSpotPatch(spotX, spotY, spotR);
+        compCtx.globalCompositeOperation = "source-atop";
+        compCtx.globalAlpha = spotA;
+        compCtx.drawImage(spotCanvas, spotX - spotR, spotY - spotR, spotR * 2, spotR * 2);
+        compCtx.globalAlpha = 1;
+      }
+
+      // Step F: Feathered squircle vignette dissolves the outer portrait edges organically into darkness
+      compCtx.globalCompositeOperation = "destination-in";
+      compCtx.drawImage(vignetteCanvas, 0, 0, W, H);
+      compCtx.restore();
+
+      // Blit composited portrait onto main canvas
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(compCanvas, 0, 0);
+      ctx.restore();
+
+      // World-space light overlays (soft highlight bloom, hero glow, spotlight halo, landmark debug)
+      ctx.save();
+      ctx.translate(viewW / 2, centerY);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.x, -cam.y);
+
+      // Subtle warm bloom on brightest portrait highlights (pulsing gently with music)
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.18 + energy * 0.14;
+      ctx.drawImage(photoBloomCanvas, 0, 0, W, H);
+      ctx.restore();
+
+      if (tour.active && heroPhrase) {
+        const fadeOut = 1 - Math.min(1, Math.max(0, (elapsed - 1000) / 1300));
+        if (fadeOut > 0.01) {
+          const ox = getLayerOffsetX(heroLayerIdx);
+          const oy = getLayerOffsetY(heroLayerIdx);
+          let hx = heroPhrase.x0 + ox;
+          if (hx > W) hx -= W;
           ctx.save();
-          ctx.lineWidth = 1.6 / cam.zoom;
-          ctx.font = `bold ${(mobile ? 11 : 14) / cam.zoom}px sans-serif`;
-          pts.forEach((p, idx) => {
-            const px = W * p.x, py = H * p.y;
-            ctx.strokeStyle = detectedStops ? "#5df5a6" : "#f5a65d";
-            ctx.fillStyle = detectedStops ? "#5df5a6" : "#f5a65d";
-            ctx.beginPath();
-            ctx.arc(px, py, r, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(px - r * 1.4, py); ctx.lineTo(px + r * 1.4, py);
-            ctx.moveTo(px, py - r * 1.4); ctx.lineTo(px, py + r * 1.4);
-            ctx.stroke();
-            ctx.fillText(`${idx + 1}. ${p.name}`, px + r * 1.5, py + 4 / cam.zoom);
-          });
+          ctx.font = FONT_STACK;
+          ctx.textBaseline = "top";
+          ctx.shadowColor = "rgba(255, 200, 130, 1)";
+          ctx.shadowBlur = 14 * fadeOut;
+          ctx.fillStyle = `rgba(255, 246, 230, ${fadeOut})`;
+          ctx.fillText(heroPhrase.text, hx, heroPhrase.y + oy);
+          ctx.restore();
+        }
+      }
+
+      if (spotA > 0.02) {
+        drawSpotlightHalo(spotX, spotY, spotR, spotA, energy);
+      }
+
+      if (showDebug) {
+        const pts = detectedStops || DEFAULT_FACE_STOPS;
+        const r = (mobile ? 10 : 16) / cam.zoom;
+        ctx.save();
+        ctx.lineWidth = 1.6 / cam.zoom;
+        ctx.font = `bold ${(mobile ? 11 : 14) / cam.zoom}px sans-serif`;
+        pts.forEach((p, idx) => {
+          const px = W * p.x, py = H * p.y;
+          ctx.strokeStyle = detectedStops ? "#5df5a6" : "#f5a65d";
+          ctx.fillStyle = detectedStops ? "#5df5a6" : "#f5a65d";
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(px - r * 1.4, py); ctx.lineTo(px + r * 1.4, py);
+          ctx.moveTo(px, py - r * 1.4); ctx.lineTo(px, py + r * 1.4);
+          ctx.stroke();
+          ctx.fillText(`${idx + 1}. ${p.name}`, px + r * 1.5, py + 4 / cam.zoom);
+        });
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Atmospheric floating dust / bokeh particles with depth parallax
+      drawDustParticles(dt, energy);
+
+      // Automated tour ring + compact language pill
+      if (tour.spotAlpha > 0.04) {
+        const centerWord = findWordAt(cam.x, cam.y);
+        drawTouchRing(viewW / 2, centerY, tour.spotAlpha);
+        drawLanguagePill(centerWord, viewW / 2, centerY - (mobile ? 15 : 22), tour.spotAlpha, true);
+      }
+
+      // iOS / Mobile: sleek direct hover-touch with fading color trail
+      if (pointer.touchGlowAlpha > 0.03) {
+        drawTouchRing(pointer.x, pointer.y, pointer.touchGlowAlpha * 0.9);
+        if (hovered) {
+          drawLanguagePill(hovered, pointer.x, pointer.y - 38, pointer.touchGlowAlpha, false);
+        }
+      }
+      // Desktop click-and-hold compact magnifier loupe
+      else if (pointer.desktopLoupeAlpha > 0.02) {
+        const loupeR = Math.min(DESKTOP_LOUPE_RADIUS, viewW * 0.16);
+        const loupeZoom = Math.max(cam.zoom * 2.8, getFitZoom() * 4.8);
+        const lx = pointer.x;
+        const ly = pointer.y;
+        const lSize = Math.ceil(loupeR * 2 * dpr);
+
+        if (loupeCanvas.width !== lSize || loupeCanvas.height !== lSize) {
+          loupeCanvas.width = lSize;
+          loupeCanvas.height = lSize;
+        }
+
+        loupeCtx.setTransform(1, 0, 0, 1, 0, 0);
+        loupeCtx.globalCompositeOperation = "source-over";
+        loupeCtx.clearRect(0, 0, lSize, lSize);
+
+        loupeCtx.save();
+        loupeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        loupeCtx.translate(loupeR, loupeR);
+        loupeCtx.scale(loupeZoom, loupeZoom);
+        loupeCtx.translate(-wm.x, -wm.y);
+        loupeCtx.beginPath();
+        loupeCtx.rect(0, 0, W, H);
+        loupeCtx.clip();
+
+        drawMovingTextLayers(loupeCtx);
+        loupeCtx.globalCompositeOperation = "source-in";
+        loupeCtx.drawImage(photoColorCanvas, 0, 0, W, H);
+        loupeCtx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = pointer.desktopLoupeAlpha;
+        ctx.beginPath();
+        ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+        ctx.save();
+        ctx.clip();
+
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2);
+        ctx.drawImage(loupeCanvas, lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2);
+
+        if (hovered) {
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.scale(loupeZoom, loupeZoom);
+          ctx.translate(-wm.x, -wm.y);
+          ctx.font = FONT_STACK;
+          ctx.textBaseline = "top";
+          ctx.shadowColor = "rgba(255, 220, 165, 1)";
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = "#fff8ec";
+          let hx = hovered.drawX;
+          if (hx > W) hx -= W;
+          ctx.fillText(hovered.text, hx, hovered.drawY);
           ctx.restore();
         }
         ctx.restore();
 
-        // Automated tour ring + compact language pill
-        if (tour.spotAlpha > 0.04) {
-          const centerWord = findWordAt(cam.x, cam.y);
-          drawTouchRing(viewW / 2, centerY, tour.spotAlpha);
-          drawLanguagePill(centerWord, viewW / 2, centerY - (mobile ? 15 : 22), tour.spotAlpha, true);
+        ctx.strokeStyle = "rgba(255, 225, 185, 0.72)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+
+        if (hovered) {
+          drawLanguagePill(hovered, lx, ly - loupeR - 10, pointer.desktopLoupeAlpha, false);
         }
-
-        // iOS / Mobile: sleek direct hover-touch (tiny ring + readable pill above fingertip, NO huge bubble)
-        if (pointer.touchGlowAlpha > 0.03) {
-          drawTouchRing(pointer.x, pointer.y, pointer.touchGlowAlpha * 0.9);
-          if (hovered) {
-            drawLanguagePill(hovered, pointer.x, pointer.y - 38, pointer.touchGlowAlpha, false);
-          }
-        }
-        // Desktop click-and-hold compact magnifier loupe
-        else if (pointer.desktopLoupeAlpha > 0.02) {
-          const loupeR = Math.min(DESKTOP_LOUPE_RADIUS, viewW * 0.16);
-          const loupeZoom = Math.max(cam.zoom * 2.8, getFitZoom() * 4.8);
-          const lx = pointer.x;
-          const ly = pointer.y;
-          const lSize = Math.ceil(loupeR * 2 * dpr);
-
-          if (loupeCanvas.width !== lSize || loupeCanvas.height !== lSize) {
-            loupeCanvas.width = lSize;
-            loupeCanvas.height = lSize;
-          }
-
-          loupeCtx.setTransform(1, 0, 0, 1, 0, 0);
-          loupeCtx.globalCompositeOperation = "source-over";
-          loupeCtx.clearRect(0, 0, lSize, lSize);
-
-          loupeCtx.save();
-          loupeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          loupeCtx.translate(loupeR, loupeR);
-          loupeCtx.scale(loupeZoom, loupeZoom);
-          loupeCtx.translate(-wm.x, -wm.y);
-          loupeCtx.beginPath();
-          loupeCtx.rect(0, 0, W, H);
-          loupeCtx.clip();
-
-          drawMovingTextLayers(loupeCtx);
-          loupeCtx.globalCompositeOperation = "source-in";
-          loupeCtx.drawImage(photoColorCanvas, 0, 0, W, H);
-          loupeCtx.restore();
-
-          ctx.save();
-          ctx.globalAlpha = pointer.desktopLoupeAlpha;
-          ctx.beginPath();
-          ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
-          ctx.save();
-          ctx.clip();
-
-          ctx.fillStyle = "#0b0705";
-          ctx.fillRect(lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2);
-          ctx.drawImage(loupeCanvas, lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2);
-
-          if (hovered) {
-            ctx.save();
-            ctx.translate(lx, ly);
-            ctx.scale(loupeZoom, loupeZoom);
-            ctx.translate(-wm.x, -wm.y);
-            ctx.font = FONT_STACK;
-            ctx.textBaseline = "top";
-            ctx.shadowColor = "rgba(255, 220, 165, 1)";
-            ctx.shadowBlur = 8;
-            ctx.fillStyle = "#fff8ec";
-            let hx = hovered.drawX;
-            if (hx > W) hx -= W;
-            ctx.fillText(hovered.text, hx, hovered.drawY);
-            ctx.restore();
-          }
-          ctx.restore();
-
-          ctx.strokeStyle = "rgba(255, 225, 185, 0.72)";
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-          ctx.restore();
-
-          if (hovered) {
-            drawLanguagePill(hovered, lx, ly - loupeR - 10, pointer.desktopLoupeAlpha, false);
-          }
-        }
-        // Desktop mouse hover
-        else if (!tour.active && hovered && !pointer.isTouch && pointer.x > 0) {
-          drawTouchRing(pointer.x, pointer.y, 0.78);
-          drawLanguagePill(hovered, pointer.x, pointer.y - 18, 1, false);
-        }
+      }
+      // Desktop mouse hover
+      else if (!tour.active && hovered && !pointer.isTouch && pointer.x > 0) {
+        drawTouchRing(pointer.x, pointer.y, 0.78);
+        drawLanguagePill(hovered, pointer.x, pointer.y - 18, 1, false);
       }
 
       requestAnimationFrame(render);
     }
 
-    // File upload + Drag & Drop
+    // ---------------- FILE UPLOAD & CONTROLS ----------------
     function handleFile(file) {
       if (!file) return;
       const url = URL.createObjectURL(file);
@@ -1269,11 +1926,18 @@
       handleFile(e.dataTransfer.files[0]);
     });
 
-    // Buttons
     document.getElementById("replayBtn").addEventListener("click", () => hasImage && startTour());
+
+    paletteBtnEl.addEventListener("click", () => {
+      paletteIdx = (paletteIdx + 1) % PALETTES.length;
+      applyPaletteChrome();
+      buildBasePortraitTones();
+      showStatus(`Palette: ${getPalette().label}`, 1400);
+    });
 
     document.getElementById("saveBtn").addEventListener("click", () => {
       if (!hasImage) return;
+      const pal = getPalette();
       const snap = document.createElement("canvas");
       snap.width = W; snap.height = H;
       const sctx = snap.getContext("2d");
@@ -1284,15 +1948,36 @@
       drawMovingTextLayers(fctx);
       fctx.globalCompositeOperation = "source-in";
       fctx.drawImage(photoSepiaCanvas, 0, 0, W, H);
+      fctx.globalCompositeOperation = "destination-in";
+      fctx.drawImage(vignetteCanvas, 0, 0, W, H);
 
-      sctx.fillStyle = "#0b0705";
+      sctx.fillStyle = pal.bg;
       sctx.fillRect(0, 0, W, H);
       sctx.drawImage(fg, 0, 0);
+      sctx.globalCompositeOperation = "lighter";
+      sctx.globalAlpha = 0.22;
+      sctx.drawImage(photoBloomCanvas, 0, 0, W, H);
 
       const a = document.createElement("a");
-      a.download = "i-love-you-portrait.png";
+      a.download = `i-love-you-${pal.id}.png`;
       a.href = snap.toDataURL("image/png");
       a.click();
+    });
+
+    musicBtn.addEventListener("click", () => (musicOn ? stopMusic() : startMusic()));
+
+    document.getElementById("uploadMusic").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+      if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+      customAudioUrl = URL.createObjectURL(file);
+      bgAudio.loop = true;
+      bgAudio.src = customAudioUrl;
+      hasCustomAudio = true;
+      musicOn = false;
+      startMusic();
+      e.target.value = "";
     });
 
     // Prevent iOS Safari native long-press callout / page-bounce on canvas
@@ -1300,12 +1985,18 @@
     view.addEventListener("touchmove", (e) => { if (hasImage) e.preventDefault(); }, { passive: false });
     view.addEventListener("contextmenu", (e) => e.preventDefault());
 
-    // Pointer Events (single-finger hover-touch glow + two-finger pinch-to-zoom on iOS/mobile)
+    // Pointer Events (single-finger hover-touch glow + fading trail + two-finger pinch-to-zoom)
     view.addEventListener("pointerdown", (e) => {
       if (!hasImage) return;
       if (e.shiftKey) {
         const w = screenToWorld(e.clientX, e.clientY);
         console.log(`{ x: ${(w.x / W).toFixed(3)}, y: ${(w.y / H).toFixed(3)} }`);
+      }
+
+      // Tapping near the top edge during Cinema Mode reveals the toolbar without canceling the tour
+      if (tour.active && e.clientY < 84) {
+        uiForceVisibleUntil = performance.now() + 3600;
+        return;
       }
 
       tour.active = false;
@@ -1335,6 +2026,11 @@
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
       }
       pointer.isTouch = e.pointerType === "touch";
+
+      // On desktop, moving mouse near the top edge reveals Cinema Mode controls smoothly
+      if (hasImage && tour.active && !pointer.isTouch && e.clientY < 72) {
+        uiForceVisibleUntil = performance.now() + 2600;
+      }
 
       if (pinch.active && activePointers.size >= 2) {
         const pts = [...activePointers.values()];
@@ -1383,147 +2079,15 @@
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       if (k === "r" && hasImage) startTour();
+      if (k === "p" && hasImage) paletteBtnEl.click();
       if (k === "d" && hasImage) {
         showDebug = !showDebug;
         showStatus(showDebug ? "Landmark debug: ON" : "Landmark debug: OFF", 1600);
       }
     });
 
-    // ---------------- CONTINUOUS LOOPING BACKGROUND MUSIC ----------------
-    const bgAudio = document.getElementById("bgAudio");
-    const musicBtn = document.getElementById("musicBtn");
-    bgAudio.loop = true;
-
-    let musicOn = false;
-    let hasCustomAudio = !bgAudio.error;
-    let customAudioUrl = null;
-    let audioCtx = null;
-    let synthTimer = null;
-    let fadeToken = 0;
-
-    bgAudio.addEventListener("error", () => {
-      hasCustomAudio = false;
-    });
-
-    bgAudio.addEventListener("ended", () => {
-      if (musicOn && hasCustomAudio) {
-        bgAudio.currentTime = 0;
-        bgAudio.play().catch(() => {});
-      }
-    });
-
-    const CHORDS = [
-      [261.63, 329.63, 392.00, 493.88],
-      [220.00, 261.63, 329.63, 392.00],
-      [174.61, 220.00, 261.63, 329.63],
-      [196.00, 246.94, 293.66, 392.00],
-    ];
-    let chordIdx = 0;
-
-    function playAmbientChord() {
-      if (!audioCtx || !musicOn || hasCustomAudio) return;
-      const now = audioCtx.currentTime;
-      const notes = CHORDS[chordIdx % CHORDS.length];
-      chordIdx++;
-
-      notes.forEach((freq, i) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now + i * 0.12);
-
-        gain.gain.setValueAtTime(0.0001, now + i * 0.12);
-        gain.gain.exponentialRampToValueAtTime(0.045, now + i * 0.12 + 0.6);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 4.2);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + i * 0.12);
-        osc.stop(now + i * 0.12 + 4.3);
-      });
-    }
-
-    function fadeAudio(targetVol, durationMs = 800, onDone = null) {
-      const token = ++fadeToken;
-      const startVol = bgAudio.volume;
-      const startTime = performance.now();
-      function step(now) {
-        if (token !== fadeToken) return;
-        const t = Math.min(1, (now - startTime) / durationMs);
-        bgAudio.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * t));
-        if (t < 1) {
-          requestAnimationFrame(step);
-        } else {
-          if (targetVol === 0) bgAudio.pause();
-          if (onDone) onDone();
-        }
-      }
-      requestAnimationFrame(step);
-    }
-
-    function startAmbientFallback(disableCustom = false) {
-      if (disableCustom) hasCustomAudio = false;
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      if (!synthTimer) {
-        playAmbientChord();
-        synthTimer = setInterval(playAmbientChord, 3800);
-      }
-    }
-
-    function startMusic() {
-      if (musicOn) return;
-      musicOn = true;
-      fadeToken++;
-      musicBtn.textContent = "♪ Music: On";
-
-      if (hasCustomAudio && !bgAudio.error) {
-        bgAudio.loop = true;
-        bgAudio.volume = 0;
-        bgAudio.play()
-          .then(() => fadeAudio(0.45, 900))
-          .catch((err) => {
-            if (err && err.name === "NotAllowedError") {
-              musicOn = false;
-              musicBtn.textContent = "♪ Music: Tap";
-            } else {
-              startAmbientFallback(true);
-            }
-          });
-      } else {
-        startAmbientFallback(true);
-      }
-    }
-
-    function stopMusic() {
-      fadeToken++;
-      musicOn = false;
-      musicBtn.textContent = "♪ Music: Off";
-      if (synthTimer) {
-        clearInterval(synthTimer);
-        synthTimer = null;
-      }
-      if (hasCustomAudio) {
-        fadeAudio(0, 500);
-      }
-    }
-
-    musicBtn.addEventListener("click", () => (musicOn ? stopMusic() : startMusic()));
-
-    document.getElementById("uploadMusic").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
-      if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
-      customAudioUrl = URL.createObjectURL(file);
-      bgAudio.loop = true;
-      bgAudio.src = customAudioUrl;
-      hasCustomAudio = true;
-      musicOn = false;
-      startMusic();
-      e.target.value = "";
-    });
-
+    applyPaletteChrome();
+    buildVignetteMask();
     buildTextMask();
     render();
   </script>
