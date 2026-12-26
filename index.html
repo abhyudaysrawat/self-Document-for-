@@ -206,7 +206,7 @@
       color: rgba(255, 243, 226, 0.96);
       text-shadow: 0 4px 28px rgba(0, 0, 0, 0.96);
       opacity: 0;
-      transition: opacity 0.75s ease;
+      transition: opacity 0.85s ease;
     }
     #story-title.show { opacity: 1; }
     .recording-mirror { visibility: hidden !important; }
@@ -424,14 +424,16 @@
     const DISPLAY_FONT = `"Cormorant Garamond", Georgia, serif`;
     const CAPTION_TEXT = "I love you, in every language I could find until it became you";
 
-    // Tuning knobs
+    // Tuning knobs (crisp 22.1-second cinema pacing with gradual darkroom portrait formation)
     const FEATURE_ZOOM_SCALE = 1.35;      // lower (1.15) = wider face context; higher (1.6) = closer crop
-    const SESSION_DURATION_MS = 20000;    // 20-second cinematic camera tour
+    const SESSION_DURATION_MS = 22100;    // 22.1-second cinematic reveal + 10.0s 4-stop feature tour
+    const FORMATION_START_MS = 1900;      // when highlights begin emerging out of the uniform tapestry
+    const FORMATION_END_MS = 7400;        // when the full portrait finishes crystallizing right as the pull-out lands
     const LAYER_SPEEDS = [28, -34, 21, -25];
     const SHARPEN_AMOUNT = 0.45;
     const TRAIL_DURATION_MS = 1550;       // 1.55s decaying color paint trail
     const RIPPLE_DURATION_MS = 2800;      // 2.8s full-portrait double-tap color ripple
-    const FILM_GRAIN_ALPHA = 0.042;       // subtle 35mm analog grain (eliminates dark OLED banding)
+    const FILM_GRAIN_ALPHA = 0.042;       // subtle 35mm analog grain
     const PARTICLE_COUNT = 34;
 
     // Mobile/iOS hover-touch & glow sizing (CSS screen px)
@@ -486,10 +488,15 @@
     const grainCtx = grainCanvas.getContext("2d");
     let grainPattern = null;
 
-    // Portrait tone canvases
+    // Portrait tone canvases (base monochrome, highlight-first darkroom emergence, real-color reveal, bloom)
     const photoSepiaCanvas = document.createElement("canvas");
     photoSepiaCanvas.width = PHOTO_RES; photoSepiaCanvas.height = PHOTO_RES;
     const photoSepiaCtx = photoSepiaCanvas.getContext("2d");
+
+    const EMERGE_RES = 512;
+    const photoEmergenceCanvas = document.createElement("canvas");
+    photoEmergenceCanvas.width = EMERGE_RES; photoEmergenceCanvas.height = EMERGE_RES;
+    const photoEmergenceCtx = photoEmergenceCanvas.getContext("2d");
 
     const photoColorCanvas = document.createElement("canvas");
     photoColorCanvas.width = PHOTO_RES; photoColorCanvas.height = PHOTO_RES;
@@ -567,13 +574,13 @@
     let cachedToneData = null;
     let currentSourceImg = null;
     let currentCropInfo = null;
-    let eyeGlints = []; // [{ x, y, phase, strength }] in world coordinates
+    let eyeGlints = [];
 
     // Fading color trail, double-tap ripple, and micro-sparks state
     let colorTrail = [];
     let lastTrailStamp = { x: -9999, y: -9999, t: 0 };
-    let colorRipple = null; // { wx, wy, maxR, startTime }
-    let rippleSparks = [];  // [{ x, y, vx, vy, r, bornAt, lifeMs }]
+    let colorRipple = null;
+    let rippleSparks = [];
     const tapTracker = { lastTime: 0, lastX: 0, lastY: 0, downX: 0, downY: 0, moved: false };
 
     // Subtle 3D tilt parallax (mouse on desktop + gyroscope on mobile)
@@ -619,12 +626,20 @@
       stream: null
     };
 
-    // 4-Stop Smart Order Fallback
+    // Crisp 22,100 ms (22.1s) 4-stop smart choreography (10.0s feature tour):
+    //   0.0s –  1.6s: Hero "I love you" glowing alone in darkness (1600 ms)
+    //   1.6s –  7.4s: 5.8s smooth dolly pull-out while light expands & face sculpts out of the words
+    //   7.4s –  8.9s: 1.5s hold on the completed full portrait
+    //   8.9s – 11.3s: Eye 1 (1400 glide + 1000 hold)
+    //  11.3s – 13.5s: Eye 2 (1200 glide + 1000 hold)
+    //  13.5s – 15.9s: More Visible Ear (1300 glide + 1100 hold)
+    //  15.9s – 18.9s: Lips (1400 glide + 1600 hold)
+    //  18.9s – 22.1s: 3.2s symmetrical pull-back from lips to full portrait
     const DEFAULT_FACE_STOPS = [
-      { name: "Left Eye",  x: 0.42, y: 0.42, zoomMult: 2.30, spotR: 175, moveMs: 1500, holdMs: 1100 },
-      { name: "Right Eye", x: 0.58, y: 0.42, zoomMult: 2.30, spotR: 175, moveMs: 1300, holdMs: 1100 },
-      { name: "Right Ear", x: 0.72, y: 0.48, zoomMult: 2.15, spotR: 175, moveMs: 1500, holdMs: 1200 },
-      { name: "Lips",      x: 0.50, y: 0.60, zoomMult: 2.45, spotR: 195, moveMs: 1600, holdMs: 1800 }
+      { name: "Left Eye",  x: 0.42, y: 0.42, zoomMult: 2.30, spotR: 175, moveMs: 1400, holdMs: 1000 },
+      { name: "Right Eye", x: 0.58, y: 0.42, zoomMult: 2.30, spotR: 175, moveMs: 1200, holdMs: 1000 },
+      { name: "Right Ear", x: 0.72, y: 0.48, zoomMult: 2.15, spotR: 175, moveMs: 1300, holdMs: 1100 },
+      { name: "Lips",      x: 0.50, y: 0.60, zoomMult: 2.45, spotR: 195, moveMs: 1400, holdMs: 1600 }
     ];
 
     const cam = { x: W / 2, y: H / 2, zoom: 1, tx: W / 2, ty: H / 2, tZoom: 1 };
@@ -674,7 +689,6 @@
 
     function drawFilmGrain(now) {
       if (!grainPattern) return;
-      // 24fps cinema grain cadence
       const tick = Math.floor(now / 42);
       const gx = ((tick * 73) % GRAIN_SIZE);
       const gy = ((tick * 139) % GRAIN_SIZE);
@@ -770,7 +784,6 @@
           tilt.baseGamma = e.gamma;
           tilt.baseBeta = e.beta;
         }
-        // Slowly adapt neutral posture so tilting feels natural from any holding angle
         tilt.baseGamma += (e.gamma - tilt.baseGamma) * 0.005;
         tilt.baseBeta += (e.beta - tilt.baseBeta) * 0.005;
 
@@ -796,7 +809,6 @@
 
     function getPortraitParallaxShift() {
       if (!hasImage || pinch.active) return { px: 0, py: 0 };
-      // Damp tilt subtly during extreme hero close-up so opening typography stays rock steady
       const fitZ = Math.max(0.05, getFitZoom());
       const damp = Math.max(0.25, Math.min(1, 1.35 - (cam.zoom / fitZ) * 0.12));
       return {
@@ -903,7 +915,7 @@
       }
     }
 
-    // ---------------- EDGE-SHARPENING + PALETTE TONES + HIGHLIGHT BLOOM + EYE CATCHLIGHTS ----------------
+    // ---------------- EDGE-SHARPENING + PALETTE TONES + DARKROOM EMERGENCE + EYE CATCHLIGHTS ----------------
     function sharpenImageData(raw, size, amount) {
       const out = new Uint8ClampedArray(raw.length);
       const rowStride = size * 4;
@@ -960,7 +972,6 @@
           }
         }
 
-        // Primary specular catchlight in the eye
         eyeGlints.push({
           x: (bestX / PHOTO_RES) * W,
           y: (bestY / PHOTO_RES) * H,
@@ -969,7 +980,6 @@
           sizeScale: 1.0
         });
 
-        // Delicate secondary micro-glint slightly offset for lively iris sparkle
         eyeGlints.push({
           x: ((bestX + 9) / PHOTO_RES) * W,
           y: ((bestY - 7) / PHOTO_RES) * H,
@@ -980,8 +990,9 @@
       });
     }
 
-    function drawEyeCatchlightGlints(energy) {
-      if (!eyeGlints.length) return;
+    function drawEyeCatchlightGlints(energy, formation) {
+      if (!eyeGlints.length || formation <= 0.35) return;
+      const formVis = Math.min(1, (formation - 0.35) / 0.55);
       const pal = getPalette();
       const [hr, hg, hb] = pal.haloInner;
       const fitZ = Math.max(0.05, getFitZoom());
@@ -995,7 +1006,7 @@
         const distToCam = Math.hypot(g.x - cam.x, g.y - cam.y);
         const focusBoost = Math.max(0, 1 - distToCam / 420) * zoomFactor;
         const breathe = 0.52 + 0.48 * Math.sin(shimmerTime * 1.65 + g.phase);
-        const alpha = (0.18 + 0.44 * focusBoost + energy * 0.14) * breathe * g.strength;
+        const alpha = (0.18 + 0.44 * focusBoost + energy * 0.14) * breathe * g.strength * formVis;
         if (alpha <= 0.02) continue;
 
         const armLen = (24 + 16 * focusBoost) * g.sizeScale;
@@ -1005,7 +1016,6 @@
         ctx.translate(g.x, g.y);
         ctx.rotate(0.22);
 
-        // Soft glowing core
         const core = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR * 2.2);
         core.addColorStop(0, `rgba(255, 252, 246, ${Math.min(0.95, alpha * 1.15)})`);
         core.addColorStop(0.4, `rgba(${hr}, ${hg}, ${hb}, ${alpha * 0.45})`);
@@ -1015,7 +1025,6 @@
         ctx.arc(0, 0, coreR * 2.2, 0, Math.PI * 2);
         ctx.fill();
 
-        // Delicate 4-point cross glint
         const drawSpike = (len, thickness) => {
           const sg = ctx.createLinearGradient(-len, 0, len, 0);
           sg.addColorStop(0, `rgba(${hr}, ${hg}, ${hb}, 0)`);
@@ -1055,6 +1064,26 @@
         sd[i + 3] = 255;
       }
       photoSepiaCtx.putImageData(sepiaOut, 0, 0);
+
+      // Build crisp highlight-only emergence layer (512x512) so bright facial contours appear FIRST
+      // like a photograph developing in a darkroom before full shadows crystallize
+      const emOut = photoEmergenceCtx.createImageData(EMERGE_RES, EMERGE_RES);
+      const ed = emOut.data;
+      const emStep = PHOTO_RES / EMERGE_RES;
+      for (let ey = 0; ey < EMERGE_RES; ey++) {
+        const sy = Math.min(PHOTO_RES - 1, Math.floor(ey * emStep));
+        for (let ex = 0; ex < EMERGE_RES; ex++) {
+          const sx = Math.min(PHOTO_RES - 1, Math.floor(ex * emStep));
+          const lum = lumNorm[sy * PHOTO_RES + sx];
+          const hi = lum > 0.44 ? Math.pow((lum - 0.44) / 0.56, 1.35) : 0;
+          const idx = (ey * EMERGE_RES + ex) * 4;
+          ed[idx]     = Math.min(255, tr * (0.82 + 0.25 * hi));
+          ed[idx + 1] = Math.min(255, tg * (0.82 + 0.25 * hi));
+          ed[idx + 2] = Math.min(255, tb * (0.82 + 0.25 * hi));
+          ed[idx + 3] = Math.round(hi * 255);
+        }
+      }
+      photoEmergenceCtx.putImageData(emOut, 0, 0);
 
       const bSrc = bloomSmallACtx.createImageData(96, 96);
       const bd = bSrc.data;
@@ -1239,10 +1268,10 @@
         : { name: "Left Ear",  ...leftEarView };
 
       const stops = [
-        { name: firstEye.name,   x: firstEye.x,   y: firstEye.y,   zoomMult: baseMult,        spotR: baseSpot,        moveMs: 1500, holdMs: 1100 },
-        { name: secondEye.name,  x: secondEye.x,  y: secondEye.y,  zoomMult: baseMult,        spotR: baseSpot,        moveMs: 1300, holdMs: 1100 },
-        { name: visibleEar.name, x: visibleEar.x, y: visibleEar.y, zoomMult: baseMult * 0.92, spotR: baseSpot,        moveMs: 1500, holdMs: 1200 },
-        { name: "Lips",          x: lips.x,       y: lips.y,       zoomMult: baseMult * 1.06, spotR: baseSpot * 1.12, moveMs: 1600, holdMs: 1800 }
+        { name: firstEye.name,   x: firstEye.x,   y: firstEye.y,   zoomMult: baseMult,        spotR: baseSpot,        moveMs: 1400, holdMs: 1000 },
+        { name: secondEye.name,  x: secondEye.x,  y: secondEye.y,  zoomMult: baseMult,        spotR: baseSpot,        moveMs: 1200, holdMs: 1000 },
+        { name: visibleEar.name, x: visibleEar.x, y: visibleEar.y, zoomMult: baseMult * 0.92, spotR: baseSpot,        moveMs: 1300, holdMs: 1100 },
+        { name: "Lips",          x: lips.x,       y: lips.y,       zoomMult: baseMult * 1.06, spotR: baseSpot * 1.12, moveMs: 1400, holdMs: 1600 }
       ];
 
       return { stops, faceCenter };
@@ -1341,6 +1370,15 @@
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     }
 
+    function easeInOutSine(t) {
+      return 0.5 * (1 - Math.cos(Math.PI * t));
+    }
+
+    // Ultra-smooth cinema dolly ease (avoids the rapid mid-curve zoom rush on phones)
+    function easeCinemaDolly(t) {
+      return 0.68 * easeInOutSine(t) + 0.32 * easeInOutCubic(t);
+    }
+
     function easeOutCubic(t) {
       return 1 - Math.pow(1 - t, 3);
     }
@@ -1364,15 +1402,16 @@
 
       const fitZoom = getFitZoom();
       const heroPos = getHeroWorldCenter();
+      // Responsive hero zoom: keeps "I love you" crisp and unclipped (~48% width) on narrow phones & wide monitors
       const startZoom = heroPhrase
-        ? Math.min(22, Math.max(9, (viewW * 0.44) / heroPhrase.textW))
-        : 13;
+        ? Math.min(18, Math.max(3.6, (viewW * 0.48) / heroPhrase.textW))
+        : 10;
 
       const features = detectedStops || DEFAULT_FACE_STOPS;
 
       tour.stops = [
-        { phase: "hero",    x: heroPos.x, y: heroPos.y, zoom: startZoom, spotR: 175, moveMs: 0,    holdMs: 1000 },
-        { phase: "reveal",  x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 175, moveMs: 3000, holdMs: 2200 },
+        { phase: "hero",    x: heroPos.x, y: heroPos.y, zoom: startZoom, spotR: 175, moveMs: 0,    holdMs: 1600 },
+        { phase: "reveal",  x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 175, moveMs: 5800, holdMs: 1500 },
         ...features.map((s) => ({
           phase: "feature",
           name: s.name,
@@ -1383,7 +1422,7 @@
           moveMs: s.moveMs,
           holdMs: s.holdMs
         })),
-        { phase: "end",     x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 175, moveMs: 2700, holdMs: 0 }
+        { phase: "end",     x: W * 0.5,   y: H * 0.5,   zoom: fitZoom,   spotR: 175, moveMs: 3200, holdMs: 0 }
       ];
 
       tour.active = true;
@@ -1586,25 +1625,25 @@
       ctx.restore();
     }
 
-    // ---------------- DARKNESS-TO-LIGHT OPENING BLOOM ----------------
+    // ---------------- DARKNESS-TO-LIGHT OPENING BLOOM (SLOW & ATMOSPHERIC) ----------------
     function drawOpeningDarknessVeil(elapsed) {
-      if (!tour.active || elapsed >= 3450) return;
+      if (!tour.active || elapsed >= 5500) return;
       const pal = getPalette();
       const [br, bg, bb] = pal.bgRgb;
       const heroPos = getHeroWorldCenter();
 
-      // Hold dark around "I love you" during 0..850ms, then softly illuminate outward across 850..3450ms
-      const openT = elapsed <= 850 ? 0 : easeInOutCubic(Math.min(1, (elapsed - 850) / 2600));
-      const outerAlpha = (1 - openT) * 0.96;
+      // Hold dark around glowing "I love you" during 0..1300ms, then expand warm light across 1.3s..5.5s
+      const openT = elapsed <= 1300 ? 0 : easeCinemaDolly(Math.min(1, (elapsed - 1300) / 4200));
+      const outerAlpha = (1 - openT) * 0.97;
       if (outerAlpha <= 0.01) return;
 
-      const innerR = 45 + openT * 1850;
-      const outerR = 135 + openT * 2750;
+      const innerR = 40 + openT * 1900;
+      const outerR = 130 + openT * 2850;
 
       ctx.save();
       const veil = ctx.createRadialGradient(heroPos.x, heroPos.y, innerR, heroPos.x, heroPos.y, outerR);
       veil.addColorStop(0, `rgba(${br}, ${bg}, ${bb}, 0)`);
-      veil.addColorStop(0.52, `rgba(${br}, ${bg}, ${bb}, ${outerAlpha * 0.65})`);
+      veil.addColorStop(0.52, `rgba(${br}, ${bg}, ${bb}, ${outerAlpha * 0.68})`);
       veil.addColorStop(1, `rgba(${br}, ${bg}, ${bb}, ${outerAlpha})`);
       ctx.fillStyle = veil;
       ctx.fillRect(-W, -H, W * 3, H * 3);
@@ -1875,7 +1914,6 @@
       ctx.restore();
     }
 
-    // Mirrors story headlines & bottom caption onto the canvas while recording so clips include them cleanly
     function drawCanvasTypographyMirror() {
       if (!rec.active) return;
 
@@ -1938,6 +1976,7 @@
     }
 
     function tryConnectMediaAnalyser() {
+      // Skip Web Audio media binding on file:// so local double-clicked HTML still plays music.mp3 cleanly
       if (location.protocol === "file:") return;
       if (mediaElSource || !audioCtx || audioCtx.state !== "running") return;
       try {
@@ -2206,7 +2245,6 @@
         showStatus(`Clip saved (.${ext}) ✓`, 2600);
       };
 
-      // Starts cleanly with the 20s reveal and keeps recording continuously until Stop is clicked
       startTour();
       recorder.start(250);
       showStatus(hasAudioTrack ? "Recording (+ audio) — tap Stop when done" : "Recording — tap Stop when done", 2200);
@@ -2235,7 +2273,6 @@
       const energy = sampleAudioEnergy();
       let elapsed = 0;
 
-      // Smooth 3D tilt interpolation
       tilt.x += (tilt.tx - tilt.x) * 0.06;
       tilt.y += (tilt.ty - tilt.y) * 0.06;
 
@@ -2249,10 +2286,10 @@
       let flowSpeedMult = 1.0;
       if (hasImage && tour.active) {
         elapsed = now - tour.startTime;
-        if (elapsed < 1000) {
-          flowSpeedMult = 0.25;
-        } else if (elapsed < 1800) {
-          flowSpeedMult = 0.25 + 0.75 * ((elapsed - 1000) / 800);
+        if (elapsed < 1600) {
+          flowSpeedMult = 0.22;
+        } else if (elapsed < 2800) {
+          flowSpeedMult = 0.22 + 0.78 * ((elapsed - 1600) / 1200);
         }
       } else if (!hasImage) {
         flowSpeedMult = 0.55;
@@ -2261,13 +2298,13 @@
       shimmerTime += dt;
 
       if (hasImage && tour.active && tour.stops.length > 1) {
-        if (elapsed < 950) {
+        if (elapsed < 1300) {
           setStoryTitle("");
-        } else if (elapsed < 1750) {
+        } else if (elapsed < 3000) {
           setStoryTitle("one love");
-        } else if (elapsed < 4000) {
+        } else if (elapsed < 5800) {
           setStoryTitle("one love, every language");
-        } else if (elapsed < 6150) {
+        } else if (elapsed < 8700) {
           setStoryTitle("until it became you");
         } else {
           setStoryTitle("");
@@ -2297,7 +2334,8 @@
             const curr = tour.stops[i];
 
             if (tLeft < curr.moveMs) {
-              const t = easeInOutCubic(tLeft / curr.moveMs);
+              const rawT = tLeft / curr.moveMs;
+              const t = curr.phase === "reveal" ? easeCinemaDolly(rawT) : easeInOutCubic(rawT);
               cam.x = cam.tx = prev.x + (curr.x - prev.x) * t;
               cam.y = cam.ty = prev.y + (curr.y - prev.y) * t;
               cam.zoom = cam.tZoom = prev.zoom * Math.pow(curr.zoom / prev.zoom, t);
@@ -2352,10 +2390,19 @@
         }
       }
 
-      // Smooth fade for hairline progress bar
+      // Darkroom portrait formation progress (0 = pure glowing calligraphy -> 1 = fully sculpted portrait)
+      let formation = 1;
+      if (hasImage && tour.active) {
+        if (elapsed <= FORMATION_START_MS) {
+          formation = 0;
+        } else if (elapsed < FORMATION_END_MS) {
+          const rawF = (elapsed - FORMATION_START_MS) / (FORMATION_END_MS - FORMATION_START_MS);
+          formation = easeInOutSine(rawF);
+        }
+      }
+
       progressAlpha += ((hasImage && tour.active ? 1 : 0) - progressAlpha) * 0.09;
 
-      // Smoothly animate canvas-mirrored story title opacity (used during video recording)
       if (currentTitle) {
         canvasTitleText = currentTitle;
         canvasTitleAlpha += (1 - canvasTitleAlpha) * 0.11;
@@ -2371,12 +2418,10 @@
       pointer.touchGlowAlpha += ((wantTouchGlow ? 1 : 0) - pointer.touchGlowAlpha) * 0.22;
       pointer.desktopLoupeAlpha += ((wantDesktopLoupe ? 1 : 0) - pointer.desktopLoupeAlpha) * 0.18;
 
-      // Clear main canvas with active palette backdrop
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      // Subtle music-reactive ambient radial aura behind the portrait
       const [hr, hg, hb] = pal.haloOuter;
       const auraAlpha = hasImage ? (0.07 + energy * 0.11) : 0.08;
       const auraR = Math.max(viewW, viewH) * (0.48 + energy * 0.06);
@@ -2386,7 +2431,6 @@
       ctx.fillStyle = aura;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      // Deep background drifting calligraphy plane (behind portrait & landing)
       drawBackgroundCalligraphy();
 
       if (!hasImage) {
@@ -2473,9 +2517,36 @@
       // Step A: Draw the 4 continuously drifting text layers
       drawMovingTextLayers(compCtx);
 
-      // Step B: Fill moving letters with sharpened palette portrait tones
-      compCtx.globalCompositeOperation = "source-in";
-      compCtx.drawImage(photoSepiaCanvas, 0, 0, W, H);
+      // Step B: Gradual darkroom portrait formation
+      // 0.0 -> uniform warm calligraphy -> bright facial highlights emerge first -> full shadow depth settles in
+      if (formation >= 0.999) {
+        compCtx.globalCompositeOperation = "source-in";
+        compCtx.drawImage(photoSepiaCanvas, 0, 0, W, H);
+      } else {
+        const [tr, tg, tb] = pal.tint;
+        // Start with gentle uniform warm calligraphy across all words
+        const baseLum = 0.44 - 0.14 * formation;
+        compCtx.globalCompositeOperation = "source-in";
+        compCtx.fillStyle = `rgb(${Math.round(tr * baseLum)}, ${Math.round(tg * baseLum)}, ${Math.round(tb * baseLum)})`;
+        compCtx.fillRect(0, 0, W, H);
+
+        // Stage 1 of formation: brightest facial highlights (eyes, cheekbones, smile) shimmer in first
+        const hiAlpha = easeOutCubic(Math.min(1, formation / 0.62)) * (1 - Math.max(0, (formation - 0.65) / 0.35) * 0.45);
+        if (hiAlpha > 0.01) {
+          compCtx.globalCompositeOperation = "source-atop";
+          compCtx.globalAlpha = hiAlpha;
+          compCtx.drawImage(photoEmergenceCanvas, 0, 0, W, H);
+        }
+
+        // Stage 2 of formation: full portrait midtones & shadows crystallize cleanly into place
+        if (formation > 0.24) {
+          const fullAlpha = easeInOutCubic((formation - 0.24) / 0.76);
+          compCtx.globalCompositeOperation = "source-atop";
+          compCtx.globalAlpha = fullAlpha;
+          compCtx.drawImage(photoSepiaCanvas, 0, 0, W, H);
+        }
+        compCtx.globalAlpha = 1;
+      }
 
       // Step C: Music-reactive golden sheen sweeping softly across the moving strokes
       compCtx.globalCompositeOperation = "source-atop";
@@ -2533,15 +2604,17 @@
       ctx.scale(cam.zoom, cam.zoom);
       ctx.translate(-cam.x, -cam.y);
 
-      // Highlight bloom
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.18 + energy * 0.14;
-      ctx.drawImage(photoBloomCanvas, 0, 0, W, H);
-      ctx.restore();
+      // Highlight bloom fades in smoothly as the portrait crystallizes
+      if (formation > 0.05) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = (0.18 + energy * 0.14) * formation;
+        ctx.drawImage(photoBloomCanvas, 0, 0, W, H);
+        ctx.restore();
+      }
 
-      // Eye catchlight specular glints
-      drawEyeCatchlightGlints(energy);
+      // Eye catchlight specular glints (only appear once the eyes have formed)
+      drawEyeCatchlightGlints(energy, formation);
 
       // Ripple luminous shockwave & fingertip micro-sparks
       if (rippleInfo) {
@@ -2549,14 +2622,14 @@
       }
       updateAndDrawRippleSparks(dt, now);
 
-      // Darkness-to-light opening bloom (keeps only glowing "I love you" visible at 0s, then illuminates outward)
-      if (tour.active && elapsed < 3450) {
+      // Smooth darkness-to-light opening bloom
+      if (tour.active && elapsed < 5500) {
         drawOpeningDarknessVeil(elapsed);
       }
 
       // Glowing opening hero "I love you" (sits cleanly above the opening darkness veil)
       if (tour.active && heroPhrase) {
-        const fadeOut = 1 - Math.min(1, Math.max(0, (elapsed - 1000) / 1400));
+        const fadeOut = 1 - Math.min(1, Math.max(0, (elapsed - 1600) / 2200));
         if (fadeOut > 0.01) {
           const ox = getLayerOffsetX(heroLayerIdx);
           const oy = getLayerOffsetY(heroLayerIdx);
@@ -2600,13 +2673,13 @@
       }
       ctx.restore();
 
-      // 85mm lens edge-falloff (deepens subtly on close-ups for shallow depth-of-field feel)
+      // 85mm lens edge-falloff
       drawLensEdgeFalloff();
 
       // Atmospheric floating dust / bokeh particles with depth parallax
       drawDustParticles(dt, energy);
 
-      // Subtle 35mm film grain over the whole cinema frame
+      // Subtle 35mm film grain over the cinema frame
       drawFilmGrain(now);
 
       // Automated tour ring + compact language pill
@@ -2697,10 +2770,7 @@
         drawLanguagePill(hovered, pointer.x, pointer.y - 18, 1, false);
       }
 
-      // Mirror poetic headlines + caption into the canvas stream while recording
       drawCanvasTypographyMirror();
-
-      // Hairline film progress bar along bottom edge during 20s tour
       drawFilmProgressBar(lastTourProgress);
 
       requestAnimationFrame(render);
@@ -2722,7 +2792,6 @@
       img.src = url;
     }
 
-    // Request mobile gyroscope subtly on user gesture
     document.getElementById("landingPickLabel").addEventListener("click", maybeEnableGyroscope);
     newPhotoBtnEl.addEventListener("click", maybeEnableGyroscope);
 
@@ -2838,7 +2907,7 @@
       } else if (activePointers.size === 1 && !pinch.active) {
         const dtTap = now - tapTracker.lastTime;
         const distTap = Math.hypot(e.clientX - tapTracker.lastX, e.clientY - tapTracker.lastY);
-        if (dtTap < 330 && distTap < 46 && !tapTracker.moved) {
+        if (dtTap < 380 && distTap < 50 && !tapTracker.moved) {
           const w = screenToWorld(e.clientX, e.clientY);
           triggerColorRipple(w.x, w.y, now);
           tapTracker.lastTime = 0;
@@ -2865,7 +2934,6 @@
       }
       pointer.isTouch = e.pointerType === "touch";
 
-      // Subtle desktop mouse parallax when gyroscope isn't active
       if (!pointer.isTouch && !tilt.gyroActive && viewW > 0 && viewH > 0) {
         tilt.tx = ((e.clientX / viewW) - 0.5) * 2;
         tilt.ty = ((e.clientY / viewH) - 0.5) * 2;
@@ -2936,7 +3004,6 @@
       }
     });
 
-    // Re-render background calligraphy once Cormorant Garamond finishes loading
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => buildBackgroundCalligraphy()).catch(() => {});
     }
