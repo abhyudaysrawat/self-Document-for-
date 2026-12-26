@@ -1938,6 +1938,7 @@
     }
 
     function tryConnectMediaAnalyser() {
+      if (location.protocol === "file:") return;
       if (mediaElSource || !audioCtx || audioCtx.state !== "running") return;
       try {
         const an = ensureAnalyser();
